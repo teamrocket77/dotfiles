@@ -11,3 +11,5 @@ tmux/plugins
 **/*.swo
 **/session*
 **/*sock.agent*
+aerospace.toml
+gitconfig.toml

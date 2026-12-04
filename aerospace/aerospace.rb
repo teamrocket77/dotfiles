@@ -11,6 +11,7 @@ def rule(app_id, *commands)
 end
 
 detected_settings = [
+    rule('md.obsidian', 'move-node-to-workspace u'),
 ]
 
 if ENV.key?("WORK")
@@ -25,6 +26,8 @@ if ENV.key?("WORK")
     rule('com.apple.systempreferences', 'layout floating'),
     rule('com.apple.calculator', 'layout floating'),
     rule('com.google.Chrome', 'move-node-to-workspace u'),
+    rule('com.mosyle.macos.selfservice.business', 'move-node-to-workspace i'),
+    rule('com.tinyspeck.slackmacgap', 'move-node-to-workspace p'),
 
     # Move Firefox to o first so the rest happens there. Flatten so it joins
     # the accordion instead of opening in its own branch, then push it to the

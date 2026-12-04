@@ -34,7 +34,6 @@ default-root-container-orientation = 'auto'
 # See https://nikitabobko.github.io/AeroSpace/guide#on-focus-changed-callbacks
 # See https://nikitabobko.github.io/AeroSpace/commands#move-mouse
 # Fallback value (if you omit the key): on-focused-monitor-changed = []
-# on-focused-monitor-changed = ['move-mouse monitor-lazy-center']
 on-focus-changed = []
 
 # You can effectively turn off macOS "Hide application" (cmd-h) feature by toggling this flag
@@ -190,6 +189,10 @@ on-mode-changed = []
 	]
 
 [[on-window-detected]]
+if.app-id = 'md.obsidian'
+run = 'move-node-to-workspace u'
+
+[[on-window-detected]]
 if.app-id = 'com.apple.mail'
 run = 'close --quit-if-last-window'
 
@@ -228,6 +231,14 @@ run = 'layout floating'
 [[on-window-detected]]
 if.app-id = 'com.google.Chrome'
 run = 'move-node-to-workspace u'
+
+[[on-window-detected]]
+if.app-id = 'com.mosyle.macos.selfservice.business'
+run = 'move-node-to-workspace i'
+
+[[on-window-detected]]
+if.app-id = 'com.tinyspeck.slackmacgap'
+run = 'move-node-to-workspace p'
 
 [[on-window-detected]]
 if.app-id = 'org.mozilla.firefox'
