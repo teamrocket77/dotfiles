@@ -39,6 +39,7 @@
         { name = "kustomize"; }
         { name = "mosh"; }
         { name = "nmap"; }
+        { name = "FelixKratz/formulae/borders"; }
         ];
         casks = [
         { name = "font-jetbrains-mono-nerd-font"; }

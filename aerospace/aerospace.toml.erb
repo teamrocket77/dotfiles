@@ -7,7 +7,10 @@ config-version = 2
 
 # You can use it to add commands that run after AeroSpace startup.
 # Available commands : https://nikitabobko.github.io/AeroSpace/commands
-after-startup-command = ['workspace u']
+after-startup-command = [
+	'workspace u',
+	'exec-and-forget /bin/zsh -c ~/.config/aerospace/floating-border.sh',
+]
 
 # Start AeroSpace at login
 start-at-login = true
@@ -34,7 +37,8 @@ default-root-container-orientation = 'auto'
 # See https://nikitabobko.github.io/AeroSpace/guide#on-focus-changed-callbacks
 # See https://nikitabobko.github.io/AeroSpace/commands#move-mouse
 # Fallback value (if you omit the key): on-focused-monitor-changed = []
-on-focus-changed = []
+# Recolor the border so a floating window is outlined (see floating-border.sh).
+on-focus-changed = ['exec-and-forget /bin/zsh -c ~/.config/aerospace/floating-border.sh']
 
 # You can effectively turn off macOS "Hide application" (cmd-h) feature by toggling this flag
 # Useful if you don't use this macOS feature, but accidentally hit cmd-h or cmd-alt-h key
@@ -45,7 +49,7 @@ automatically-unhide-macos-hidden-apps = true
 # even when they are invisible.
 # This config version is only available since 'config-version = 2'
 # Fallback value (if you omit the key): persistent-workspaces = []
-persistent-workspaces = ["u", "i", "o", "p"]
+persistent-workspaces = ["y", "u", "i", "o", "p"]
 
 # A callback that runs every time binding mode changes
 # See: https://nikitabobko.github.io/AeroSpace/guide#binding-modes
@@ -142,12 +146,14 @@ on-mode-changed = []
     alt-i = 'workspace i'
     alt-o = 'workspace o'
     alt-p = 'workspace p'
+    alt-y = 'workspace y' # floating windows sent with service-mode shift-f
 
     # See: https://nikitabobko.github.io/AeroSpace/commands#move-node-to-workspace
     alt-shift-u = 'move-node-to-workspace u'
     alt-shift-i = 'move-node-to-workspace i'
     alt-shift-o = 'move-node-to-workspace o'
     alt-shift-p = 'move-node-to-workspace p'
+    alt-shift-y = 'move-node-to-workspace y'
 
     # See: https://nikitabobko.github.io/AeroSpace/commands#workspace-back-and-forth
     alt-tab = 'workspace-back-and-forth'
@@ -167,7 +173,10 @@ on-mode-changed = []
     r = ['flatten-workspace-tree', 'mode main'] # reset layout
     # Undo: put every window back where its on-window-detected rule places it.
     u = ['exec-and-forget /bin/zsh -c ~/.config/aerospace/restore-layout.sh', 'mode main']
-    f = ['layout floating tiling', 'mode main'] # Toggle between floating and tiling layout
+    # Toggle between floating and tiling layout, then update the floating outline
+    f = ['layout floating tiling', 'mode main', 'exec-and-forget /bin/zsh -c ~/.config/aerospace/floating-border.sh']
+    # Float the window and send it to workspace y, out of the tiles
+    shift-f = ['layout floating', 'move-node-to-workspace y', 'mode main']
     backspace = ['close-all-windows-but-current', 'mode main']
 
     # sticky is not yet supported https://github.com/nikitabobko/AeroSpace/issues/2
