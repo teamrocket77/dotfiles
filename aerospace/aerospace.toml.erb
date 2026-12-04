@@ -146,7 +146,7 @@ on-mode-changed = []
     alt-i = 'workspace i'
     alt-o = 'workspace o'
     alt-p = 'workspace p'
-    alt-y = 'workspace y' # floating windows sent with service-mode shift-f
+    alt-y = 'workspace y'
 
     # See: https://nikitabobko.github.io/AeroSpace/commands#move-node-to-workspace
     alt-shift-u = 'move-node-to-workspace u'
@@ -175,8 +175,6 @@ on-mode-changed = []
     u = ['exec-and-forget /bin/zsh -c ~/.config/aerospace/restore-layout.sh', 'mode main']
     # Toggle between floating and tiling layout, then update the floating outline
     f = ['layout floating tiling', 'mode main', 'exec-and-forget /bin/zsh -c ~/.config/aerospace/floating-border.sh']
-    # Float the window and send it to workspace y, out of the tiles
-    shift-f = ['layout floating', 'move-node-to-workspace y', 'mode main']
     backspace = ['close-all-windows-but-current', 'mode main']
 
     # sticky is not yet supported https://github.com/nikitabobko/AeroSpace/issues/2
