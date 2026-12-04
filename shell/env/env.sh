@@ -41,6 +41,8 @@ _dotfiles_path() {
 	# ~/.zprofile's `brew shellenv`; Nix machines keep their own order.
 	[[ -z "$NIX_PROFILES" ]] && path=(/opt/homebrew/{bin,sbin}(N-/) $path)
 	path=({$HOME/.local/bin,$HOME/bin}(N-/) $path)
+	# The ccm CLI ships inside its tmux plugin (installed by tpm).
+	path=($path $HOME/.config/tmux/plugins/tmux-ccm(N-/))
 
 	# App bundle dirs go last, Docker at the very end so its bundled kubectl
 	# loses to Homebrew's.
