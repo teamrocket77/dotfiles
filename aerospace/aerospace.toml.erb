@@ -162,9 +162,9 @@ on-mode-changed = []
 # See: https://nikitabobko.github.io/AeroSpace/guide#binding-modes
 [mode.service.binding]
     esc = ['reload-config', 'mode main']
-    # Re-render aerospace.toml from the template, then reload. zsh -c reads
-    # .zshenv, which supplies PATH (aerospace) and WORK.
-    shift-r = ['exec-and-forget /bin/zsh -c "ruby ~/.config/aerospace/aerospace.rb && aerospace reload-config"', 'mode main']
+    # Re-render aerospace.toml from the template, reload, and report the result
+    # as a notification. zsh -c reads .zshenv, which supplies PATH and WORK.
+    shift-r = ['exec-and-forget /bin/zsh -c ~/.config/aerospace/reload.sh', 'mode main']
     r = ['flatten-workspace-tree', 'mode main'] # reset layout
     # Undo: put every window back where its on-window-detected rule places it.
     u = ['exec-and-forget /bin/zsh -c ~/.config/aerospace/restore-layout.sh', 'mode main']
@@ -180,27 +180,7 @@ on-mode-changed = []
     alt-shift-l = ['join-with right', 'mode main']
 
 [[on-window-detected]]
-    if.app-id = 'com.apple.Safari'
-    run = 'move-node-to-workspace i'
-
-[[on-window-detected]]
-    if.app-id = 'com.apple.Notes'
-    run = 'move-node-to-workspace i'
-
-[[on-window-detected]]
 	if.app-id = 'com.mitchellh.ghostty'
-	run = 'move-node-to-workspace u'
-
-[[on-window-detected]]
-    if.app-id = 'com.google.Chrome'
-    run = 'move-node-to-workspace u'
-
-[[on-window-detected]]
-    if.app-id = 'com.apple.finder'
-    run = 'move-node-to-workspace u'
-
-[[on-window-detected]]
-	if.app-id = 'org.alacritty'
 	run = [
 		'layout h_accordion',
 		'move left',

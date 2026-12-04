@@ -34,11 +34,25 @@ fi
 # find the app it shells out to.
 typeset -U path # zsh trick: keep PATH free of duplicate entries automatically
 
-# Add app dirs only if they exist
-[[ -d "/Applications/Docker.app/Contents/Resources/bin" ]] && path=("/Applications/Docker.app/Contents/Resources/bin" $path)
-[[ -d "/Applications/WezTerm.app/Contents/MacOS" ]] && path=($path "/Applications/WezTerm.app/Contents/MacOS")
-[[ -d "/Applications/Pritunl.app/Contents/Resources" ]] && path=($path "/Applications/Pritunl.app/Contents/Resources")
-[[ -d "/Applications/OpenVPN Connect.app/Contents/MacOS" ]] && path=($path "/Applications/OpenVPN Connect.app/Contents/MacOS")
+# A function so rc (work-init.sh / nix.zsh) can re-run it: for login shells,
+# /etc/zprofile's path_helper moves the system dirs back in front after .zshenv.
+_dotfiles_path() {
+	# Homebrew first so user bins land ahead of it. Login shells also get it from
+	# ~/.zprofile's `brew shellenv`; Nix machines keep their own order.
+	[[ -z "$NIX_PROFILES" ]] && path=(/opt/homebrew/{bin,sbin}(N-/) $path)
+	path=({$HOME/.local/bin,$HOME/bin}(N-/) $path)
+
+	# App bundle dirs go last, Docker at the very end so its bundled kubectl
+	# loses to Homebrew's.
+	local app
+	for app in "/Applications/WezTerm.app/Contents/MacOS" \
+		"/Applications/Pritunl.app/Contents/Resources" \
+		"/Applications/OpenVPN Connect.app/Contents/MacOS" \
+		"/Applications/Docker.app/Contents/Resources/bin"; do
+		[[ -d "$app" ]] && path=(${path:#$app} "$app")
+	done
+}
+_dotfiles_path
 
 # 5. ripgrep config (dotfiles path first, then ~/.config)
 RG_CONF="nvim/rg.conf"

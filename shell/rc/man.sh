@@ -30,8 +30,8 @@ if [[ -n "$HELPDIR" ]]; then
 fi
 
 if [[ -d "$XCRUN_MAN" ]]; then
-	export PATH="$XCRUN_MAN:$PATH"
+	export MANPATH="$XCRUN_MAN:$MANPATH"
 fi
 
-alias make-what-is="sudo /usr/libexec/makewhatis $(manpath | tr ':' ' ')"
+alias make-what-is='sudo /usr/libexec/makewhatis $(manpath | tr ":" " ")'
 alias help="run-help"

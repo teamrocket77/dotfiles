@@ -38,7 +38,11 @@ for line in $windows; do
 		words=(${(z)cmd})
 		case $words[1] in
 			close*) ;;
-			flatten-workspace-tree) run flatten-workspace-tree --workspace $ws ;;
+			# Look the workspace up again: an earlier command may have moved the window.
+			flatten-workspace-tree)
+				ws=$(aerospace list-windows --all --format '%{window-id}|%{workspace}' | awk -F'|' -v id=$id '$1 == id { print $2 }')
+				run flatten-workspace-tree --workspace $ws
+				;;
 			*) run $words[1] --window-id $id $words[2,-1] ;;
 		esac
 	done

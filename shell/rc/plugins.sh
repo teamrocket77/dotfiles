@@ -28,6 +28,9 @@ fi
 # zsh-vi-mode must be sourced last so it can override key bindings set by the
 # plugins above. Not managed by home-manager, so self-manage it on every machine.
 if (( $+commands[git] )); then
+	# `v` in normal mode edits the command line in nvim. The temp file has no
+	# extension, so force ft=bash to get bashls (zsh-only syntax may warn).
+	(( $+commands[nvim] )) && ZVM_VI_EDITOR='nvim -c "set ft=bash"'
 	load_plugin "zsh-vi-mode" "https://github.com/jeffreytse/zsh-vi-mode.git" "zsh-vi-mode.plugin.zsh"
 fi
 
@@ -37,6 +40,18 @@ fi
 
 if (( $+commands[zoxide] )); then
     eval "$(zoxide init zsh)"
+    # Override zoxide's cd so `z` pushes onto the dir stack.
+    __zoxide_cd() {
+        \builtin pushd -- "$@" > /dev/null
+    }
+    # `z -` walks back down the stack; with an empty stack it falls back to zoxide's `cd -`.
+    z() {
+        if [[ $# -eq 1 && $1 == - ]] && (( ${#dirstack} )); then
+            \builtin popd > /dev/null
+        else
+            __zoxide_z "$@"
+        fi
+    }
 fi
 
 # Defensive: rc/completion.sh runs compinit before this file, so `compdef` exists

@@ -159,6 +159,29 @@ end, {
   desc = "Open a named scratch buffer that can't be written to disk; optional 2nd arg sets filetype",
 })
 
+-- Refuse :w / :wq / :sav etc. to a typo filename (`:w'`, `:w [`, `:w q`): a
+-- single character or no letters/digits at all. Checked as the cmdline is
+-- submitted, because an error in BufWritePre doesn't stop the write. Add ! to
+-- write the file anyway.
+local write_cmds = { write = true, update = true, wq = true, xit = true, exit = true, saveas = true }
+vim.api.nvim_create_autocmd("CmdlineLeave", {
+  desc = "Block writes to typo filenames",
+  callback = function()
+    if vim.v.event.cmdtype ~= ":" or vim.v.char ~= "\r" then
+      return
+    end
+    local ok, cmd = pcall(vim.api.nvim_parse_cmd, vim.fn.getcmdline(), {})
+    if not ok or not write_cmds[cmd.cmd] or cmd.bang or #cmd.args == 0 then
+      return
+    end
+    local name = vim.fs.basename(cmd.args[1])
+    if #name == 1 or not name:find("%w") then
+      vim.cmd("let v:event.abort = v:true") -- vim.v.event is a copy, so set it from Vimscript
+      vim.notify(("Not writing %q, looks like a typo (add ! to force)"):format(name), vim.log.levels.WARN)
+    end
+  end,
+})
+
 vim.api.nvim_set_hl(0, "Normal", { bg = "none" })
 
 require("plugins.default")

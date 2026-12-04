@@ -11,25 +11,31 @@ def rule(app_id, *commands)
 end
 
 detected_settings = [
-  rule('org.jkiss.dbeaver.core.product', 'move-node-to-workspace i'),
-  rule('com.apple.reminders', 'close --quit-if-last-window'),
-  rule('com.apple.journal', 'close --quit-if-last-window'),
-  rule('com.apple.Music', 'close --quit-if-last-window'),
-  rule('com.apple.systempreferences', 'layout floating'),
-  rule('com.apple.calculator', 'layout floating'),
-  # Flatten so Firefox joins the accordion instead of opening in its own
-  # branch, then push it to the leftmost slot. 'stop' keeps it inside the
-  # workspace, so extra moves are harmless.
-  rule('org.mozilla.firefox',
-    'flatten-workspace-tree',
-    'layout h_accordion',
-    *['move left --boundaries workspace --boundaries-action stop'] * 4),
 ]
 
 if ENV.key?("WORK")
   detected_settings += [
     rule('com.apple.mail', 'close --quit-if-last-window'),
+    rule('com.apple.Safari', 'close --quit-if-last-window'),
     rule('com.apple.iCal', 'close --quit-if-last-window'),
+    rule('org.jkiss.dbeaver.core.product', 'move-node-to-workspace i'),
+    rule('com.apple.reminders', 'close --quit-if-last-window'),
+    rule('com.apple.journal', 'close --quit-if-last-window'),
+    rule('com.apple.Music', 'close --quit-if-last-window'),
+    rule('com.apple.systempreferences', 'layout floating'),
+    rule('com.apple.calculator', 'layout floating'),
+    rule('com.google.Chrome', 'move-node-to-workspace u'),
+
+    # Move Firefox to o first so the rest happens there. Flatten so it joins
+    # the accordion instead of opening in its own branch, then push it to the
+    # leftmost slot. 'stop' keeps it inside the workspace, so extra moves are
+    # harmless.
+    rule('org.mozilla.firefox', 'move-node-to-workspace o')
+  ]
+else
+  detected_settings += [
+    rule('org.mozilla.firefox', 'move-node-to-workspace u'),
+    rule('com.apple.Safari', 'move-node-to-workspace u'),
   ]
 end
 

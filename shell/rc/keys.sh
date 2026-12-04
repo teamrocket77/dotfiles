@@ -1,5 +1,9 @@
+# Replace the shell instead of re-sourcing ~/.zshrc, which would load
+# zsh-vi-mode and pure a second time and keep growing fpath. Unexported state
+# (dir stack, gpush branch stack) does not survive.
 reload_zshrc(){
-  source ~/.zshrc
+  BUFFER="exec zsh"
+  zle accept-line
 }
 zle -N reload_zshrc
 

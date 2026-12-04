@@ -11,4 +11,6 @@ if [[ -d ~/.config/shell/rc ]]; then
         fi
     done
 fi
-export PATH="$HOME/.local/bin:$PATH"
+# Re-assert the PATH order from shell/env/env.sh: path_helper reorders it for
+# login shells after .zshenv runs.
+_dotfiles_path
