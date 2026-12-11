@@ -1,16 +1,17 @@
-# Pure-safe, on-demand RPROMPT context indicators.
+# On-demand Starship context indicators.
 #
-# While you type a matching command, a small token is appended to Pure's
-# RPROMPT and removed again as soon as the command no longer matches:
-#   kubectl / k …  -> ⎈ [A] <cluster>   (cyan)   current kube cluster
-#   python / pip … -> [P] <version>      (yellow) active venv or .python-version
-#   aws …          -> [A] <profile>      (orange) $AWS_PROFILE
+# While you type a matching command, a small token shows in Starship's right
+# prompt and disappears as soon as the command no longer matches:
+#   kubectl / k / helm … -> ⎈ [A] <cluster>   (cyan)   current kube cluster
+#   python / pip …       -> [P] <version>      (yellow) active venv or .python-version
+#   aws …                -> [A] <profile>      (orange) $AWS_PROFILE
 #
-# All lookups are cheap file/env reads refreshed once per prompt (precmd);
-# nothing shells out to kubectl/uv/aws.
+# The hook only exports PROMPT_CTX_KUBE / _PY / _AWS; the env_var modules in
+# ~/.config/starship.toml draw them. All lookups are cheap file/env reads
+# refreshed once per prompt (precmd); nothing shells out to kubectl/uv/aws.
 #
 # Self-contained on purpose: this file is sourced by work-init.sh before
-# ~/.zshrc autoloads these, so we autoload them here too (idempotent).
+# ~/.zshrc runs, so we autoload these here (idempotent).
 autoload -Uz add-zsh-hook add-zle-hook-widget
 
 # 1. Kube context — read ~/.kube/config directly instead of running kubectl.
@@ -67,58 +68,39 @@ function _update_aws_cache() {
 }
 add-zsh-hook precmd _update_aws_cache
 
-# 2. The Pure-safe typing hook — handles kube (⎈), python ([P]) and aws ([A]).
-function _pure_context_on_type() {
-  local kube_str="" py_str="" aws_str=""
-  [[ -n "$_CACHED_KUBE_CTX" ]] && kube_str="%F{cyan}⎈ ${_CACHED_KUBE_CTX}%f"
-  [[ -n "$_CACHED_PY_CTX" ]]   && py_str="%F{yellow}[P] ${_CACHED_PY_CTX}%f"
-  [[ -n "$_CACHED_AWS_CTX" ]]  && aws_str="%F{214}[A] ${_CACHED_AWS_CTX}%f"
-
-  # Strip our tokens out of RPROMPT to preserve Pure's async Git/Time updates.
-  local base="$RPROMPT"
-  [[ -n "$kube_str" ]] && base="${base// $kube_str/}"
-  [[ -n "$py_str" ]]   && base="${base// $py_str/}"
-  [[ -n "$aws_str" ]]  && base="${base// $aws_str/}"
-
-  # Append each token only while typing a matching command.
-  local extra=""
-  if [[ -n "$kube_str" ]] && { [[ "$BUFFER" == kubectl\ * ]] || [[ "$BUFFER" == k\ * ]] || [[ "$BUFFER" == helm\ * ]]; }; then
-    extra="${extra} ${kube_str}"
+# Export a token for Starship, or unset it so the env_var module hides.
+function _prompt_context_set() {
+  if [[ -n "$2" ]]; then
+    export "$1=$2"
+  else
+    unset "$1"
   fi
-  if [[ -n "$py_str" ]] && [[ "$BUFFER" == (python|python3|pip|pip3|py|uv|poetry|pytest)\ * ]]; then
-    extra="${extra} ${py_str}"
-  fi
-  if [[ -n "$aws_str" ]] && [[ "$BUFFER" == aws\ * ]]; then
-    extra="${extra} ${aws_str}"
-  fi
+}
 
-  RPROMPT="${base}${extra}"
+# 2. The typing hook — picks which tokens match the current line.
+function _prompt_context_on_type() {
+  local kube="" py="" aws=""
+  [[ "$BUFFER" == (kubectl|k|helm)\ * ]] && kube="$_CACHED_KUBE_CTX"
+  [[ "$BUFFER" == (python|python3|pip|pip3|py|uv|poetry|pytest)\ * ]] && py="$_CACHED_PY_CTX"
+  [[ "$BUFFER" == aws\ * ]] && aws="$_CACHED_AWS_CTX"
 
-  # Redraw the line seamlessly
+  # Redraw only when a token appears or disappears: each redraw runs starship,
+  # and the redraw re-enters this hook, which then returns here.
+  [[ "$kube|$py|$aws" == "${PROMPT_CTX_KUBE-}|${PROMPT_CTX_PY-}|${PROMPT_CTX_AWS-}" ]] && return
+
+  _prompt_context_set PROMPT_CTX_KUBE "$kube"
+  _prompt_context_set PROMPT_CTX_PY "$py"
+  _prompt_context_set PROMPT_CTX_AWS "$aws"
   zle .reset-prompt 2>/dev/null
 }
 
 # 3. Register the typing hook
-zle -N _pure_context_on_type
-add-zle-hook-widget line-pre-redraw _pure_context_on_type
+zle -N _prompt_context_on_type
+add-zle-hook-widget line-pre-redraw _prompt_context_on_type
 
-# 4. Clear our tokens at the start of every new prompt.
-#
-# The typing hook above only removes tokens while you are editing a line, so
-# after you press enter the indicator can linger on the fresh prompt. Stripping
-# in precmd guarantees each new prompt starts clean — the token reappears only
-# once you start typing a matching command again. Registered last so it runs
-# after the cache-update precmd hooks and sees the current cached values.
-function _pure_context_reset() {
-  local kube_str="%F{cyan}⎈ ${_CACHED_KUBE_CTX}%f"
-  local py_str="%F{yellow}[P] ${_CACHED_PY_CTX}%f"
-  local aws_str="%F{214}[A] ${_CACHED_AWS_CTX}%f"
-
-  local base="$RPROMPT"
-  [[ -n "$_CACHED_KUBE_CTX" ]] && base="${base// $kube_str/}"
-  [[ -n "$_CACHED_PY_CTX" ]]   && base="${base// $py_str/}"
-  [[ -n "$_CACHED_AWS_CTX" ]]  && base="${base// $aws_str/}"
-
-  RPROMPT="$base"
+# 4. Start every new prompt clean, so a token from the last command doesn't
+# linger; it reappears once you type a matching command again.
+function _prompt_context_reset() {
+  unset PROMPT_CTX_KUBE PROMPT_CTX_PY PROMPT_CTX_AWS
 }
-add-zsh-hook precmd _pure_context_reset
+add-zsh-hook precmd _prompt_context_reset
