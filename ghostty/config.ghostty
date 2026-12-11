@@ -1,4 +1,4 @@
-theme = Box
+config-file = ?auto/theme.ghostty
 font-family = "JetBrains Mono"
 # background-opacity = 0.9
 window-theme = system
