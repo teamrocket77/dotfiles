@@ -470,6 +470,38 @@ end,
 { desc = "Fuzzy-find open buffers" }
 )
 
+-- Overview of every tab and its windows; picking one jumps there. Pairs with
+-- prefix+W in tmux. Floating windows are left out.
+maps.set({"n"}, "<Space>gW",
+function()
+	local items = {}
+	for _, tab in ipairs(vim.api.nvim_list_tabpages()) do
+		local tabnr = vim.api.nvim_tabpage_get_number(tab)
+		for _, win in ipairs(vim.api.nvim_tabpage_list_wins(tab)) do
+			if vim.api.nvim_win_get_config(win).relative == "" then
+				local buf = vim.api.nvim_win_get_buf(win)
+				local name = vim.fn.fnamemodify(vim.api.nvim_buf_get_name(buf), ":~:.")
+				table.insert(items, {
+					text = string.format("tab %d │ %s", tabnr, name ~= "" and name or "[No Name]"),
+					bufnr = buf, tab = tab, win = win,
+				})
+			end
+		end
+	end
+	require("mini.pick").start({ source = {
+		name = "Tabs and windows",
+		items = items,
+		choose = function(item)
+			vim.schedule(function()
+				vim.api.nvim_set_current_tabpage(item.tab)
+				vim.api.nvim_set_current_win(item.win)
+			end)
+		end,
+	} })
+end,
+{ desc = "Overview of every tab and its windows" }
+)
+
 -- Live grep including hidden dotfiles (still respects .gitignore).
 -- Scopes rg's --hidden to this picker only via RIPGREP_CONFIG_PATH,
 -- restored when the picker closes so <Space>gp keeps its defaults.

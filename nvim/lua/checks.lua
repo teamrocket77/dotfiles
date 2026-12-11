@@ -7,6 +7,7 @@ M.required = {
 	{ bin = "yamlfmt", why = "YAML formatting via conform", how = ":MasonInstall yamlfmt / brew install yamlfmt" },
 	{ bin = "yaml-language-server", why = "yamlls / helm_ls schema validation", how = ":MasonInstall yaml-language-server" },
 	{ bin = "git", why = "mini.git, git-blame, pickers", how = "brew install git" },
+	{ bin = "shellcheck", why = "bashls shell diagnostics", how = "brew install shellcheck" },
 }
 
 -- Nix machine only (signalled by $NIX_PROFILES, same as shell/env.sh).
