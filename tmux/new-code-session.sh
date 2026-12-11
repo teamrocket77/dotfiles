@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Fuzzy-pick an immediate subdirectory of ~/code and open it as a new tmux window,
-# then ask what to run in it:
+# Fuzzy-pick a directory -- zoxide's ranked list, then any ~/code subdirectory it
+# hasn't seen yet -- and open it as a new tmux window, then ask what to run in it:
 #   t : just a terminal
 #   n : nvim on the left, empty terminal on the right (vsplit)
 #   c : claude on the left, empty terminal on the right (vsplit)
@@ -16,18 +16,21 @@ export PATH="/opt/homebrew/bin:/usr/local/bin:$PATH"
 
 code_root="$HOME/code"
 
-# Each line: "<basename>\t<fullpath>" — fzf shows only the basename, matches on it.
+# Each line: "<~path>\t<fullpath>" — fzf shows the ~-relative path, matches on it.
+# awk drops ~/code dirs zoxide already listed, keeping zoxide's ranking first.
 if ! selection=$(
-	find "$code_root" -mindepth 1 -maxdepth 1 -type d 2>/dev/null | sort |
-		awk -F/ '{print $NF "\t" $0}' |
-		fzf --delimiter='\t' --with-nth=1 --reverse --prompt='code> '
+	{
+		zoxide query -l 2>/dev/null || true
+		find "$code_root" -mindepth 1 -maxdepth 1 -type d 2>/dev/null | sort
+	} | awk -v home="$HOME" '!seen[$0]++ { d = $0; sub("^" home, "~", d); print d "\t" $0 }' |
+		fzf --delimiter='\t' --with-nth=1 --reverse --prompt='dir> '
 ); then
 	exit 0
 fi
 [ -n "$selection" ] || exit 0
 
-name=${selection%%$'\t'*}
 dir=${selection#*$'\t'}
+name=${dir##*/}
 
 # Ask what to run — a second fzf stands in for kitty's `ask --type=choices`.
 # Each line: "<key>\t<label>"; fzf shows the label, we keep the key.
