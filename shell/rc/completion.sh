@@ -19,7 +19,8 @@ if (( ! $+functions[compdef] )); then
 	# older than 24h, run a full compinit that regenerates it; otherwise load the
 	# cached dump fast (-C skips the security audit). Delete ~/.zcompdump* by hand
 	# to force an immediate rebuild.
-	if [[ -n ${ZDOTDIR:-$HOME}/.zcompdump(#qN.mh+24) ]]; then
+	# (#q...) glob qualifiers need extendedglob; enable it only for this test.
+	if () { setopt localoptions extendedglob; [[ -n ${ZDOTDIR:-$HOME}/.zcompdump(#qN.mh+24) ]] }; then
 		compinit
 	else
 		compinit -C
