@@ -1,15 +1,10 @@
-# Interactive-only: man/less colorization + zsh run-help. This file forks
+# Interactive-only: man colorization + zsh run-help. This file forks
 # `brew --prefix` and `xcrun` at startup, so it stays out of .zshenv to keep
 # non-interactive shells (nvim :!, scripts) fast.
 
-# Colorize man pages via LESS termcap overrides.
-export LESS_TERMCAP_mb=$'\e[1;32m'   # Start blinking (Green)
-export LESS_TERMCAP_md=$'\e[1;32m'   # Start bold (Green)
-export LESS_TERMCAP_me=$'\e[0m'      # End all mode changes
-export LESS_TERMCAP_se=$'\e[0m'      # End standout mode
-export LESS_TERMCAP_so=$'\e[01;33m'  # Start standout mode (Yellow status bar)
-export LESS_TERMCAP_ue=$'\e[0m'      # End underline
-export LESS_TERMCAP_us=$'\e[1;4;31m' # Start underline (Underlined Red)
+# Man pages are the one thing that pages (PAGER=cat elsewhere): bat
+# highlights, ov pages. col -bx strips groff's overstrike bold/underline.
+export MANPAGER="sh -c 'col -bx | bat -l man -p --paging=always --pager=ov'"
 export LESS="-R"
 export GROFF_NO_SGR=1
 export manroffopt="-c"
