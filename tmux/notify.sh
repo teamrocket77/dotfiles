@@ -1,19 +1,22 @@
 #!/usr/bin/env bash
-# Usage: notify.sh [-t title] [-s subtitle] [-u url] [-g group] [-q] message
+# Usage: notify.sh [-t title] [-s subtitle] [-u url] [-g group] [-q] [-a actions] message
 # Raises a macOS notification. Clicking it opens -u, or else brings the calling
 # tmux pane ($TMUX_PANE) to the front in Ghostty. The title defaults to the
 # current git repo's name. -g makes a newer notification replace an older one
-# with the same group. -q plays no sound.
+# with the same group. -q plays no sound. -a adds buttons (comma-separated, such
+# as Done,Dismiss), waits for a click and prints the button's title, or
+# @CLOSED or @ACTIONCLICKED; clicking the body also brings the pane forward.
 set -uo pipefail
-title="" subtitle="" url="" group="" sound=Glass
-while getopts t:s:u:g:q opt; do
+title="" subtitle="" url="" group="" actions="" sound=Glass
+while getopts t:s:u:g:qa: opt; do
   case $opt in
     t) title=$OPTARG ;;
     s) subtitle=$OPTARG ;;
     u) url=$OPTARG ;;
     g) group=$OPTARG ;;
     q) sound="" ;;
-    *) echo "Usage: notify.sh [-t title] [-s subtitle] [-u url] [-g group] [-q] message" >&2; exit 2 ;;
+    a) actions=$OPTARG ;;
+    *) echo "Usage: notify.sh [-t title] [-s subtitle] [-u url] [-g group] [-q] [-a actions] message" >&2; exit 2 ;;
   esac
 done
 shift $((OPTIND - 1))
@@ -39,6 +42,12 @@ else
   if [[ -n ${TMUX_PANE:-} ]] && tmux=$(command -v tmux); then
     back+="; $tmux switch-client -t $TMUX_PANE; $tmux select-window -t $TMUX_PANE; $tmux select-pane -t $TMUX_PANE"
   fi
-  args+=(-execute "$back")
+  [[ -z $actions ]] && args+=(-execute "$back")
 fi
-terminal-notifier "${args[@]}" >/dev/null
+if [[ -z $actions ]]; then
+  terminal-notifier "${args[@]}" >/dev/null
+  exit
+fi
+choice=$(terminal-notifier "${args[@]}" -action "$actions")
+[[ $choice == @ACTIONCLICKED && -z $url ]] && bash -c "$back"
+echo "$choice"
