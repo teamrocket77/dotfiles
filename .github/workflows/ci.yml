@@ -1,0 +1,89 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  nix-and-server:
+    name: Nix Flake & NixOS Server
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Free runner disk space
+        run: |
+          sudo rm -rf \
+            /usr/share/dotnet \
+            /usr/local/lib/android \
+            /opt/ghc \
+            /opt/hostedtoolcache/CodeQL
+
+      - name: Install Nix
+        uses: DeterminateSystems/nix-installer-action@main
+
+      - name: Magic Nix Cache
+        uses: DeterminateSystems/magic-nix-cache-action@main
+
+      - name: Run nix flake check
+        run: nix flake check
+
+      - name: Evaluate macOS and Home Manager derivations
+        run: |
+          nix eval .#darwinConfigurations.vice.config.system.build.toplevel.drvPath
+          nix eval .#homeConfigurations.corvi.activationPackage.drvPath
+
+      - name: Build NixOS server system
+        run: nix build .#nixosConfigurations.nixos.config.system.build.toplevel --no-link
+
+      - name: Validate Docker Compose media stack
+        run: docker compose -f docker/media-stack/docker-compose.yml config -q
+
+  neovim:
+    name: Neovim Config
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Validate lockfile JSON and build script
+        run: |
+          jq empty nvim/nvim-pack-lock.json
+          bash -n nvim/build-nvim.sh
+
+      - name: Install Nix
+        uses: DeterminateSystems/nix-installer-action@main
+
+      - name: Magic Nix Cache
+        uses: DeterminateSystems/magic-nix-cache-action@main
+
+      - name: Parse-check Lua files and smoke-test Neovim startup
+        run: |
+          nix develop .#nvim -c bash -euo pipefail -c '
+            while IFS= read -r -d "" file; do
+              nvim --headless --noplugin -u NONE \
+                +"lua local fn, err = loadfile([[${file}]]); if not fn then io.stderr:write(err .. \"\n\"); os.exit(1) end" \
+                +q
+            done < <(find nvim -name "*.lua" -print0)
+
+            mkdir -p "$HOME/.config/nvim/swapfiles"
+            tmp_root=$(mktemp -d)
+            err_log="$tmp_root/nvim-stderr.log"
+            XDG_CONFIG_HOME="$PWD" \
+            XDG_DATA_HOME="$tmp_root/data" \
+            XDG_STATE_HOME="$tmp_root/state" \
+            XDG_CACHE_HOME="$tmp_root/cache" \
+              nvim --headless +q 2>"$err_log"
+
+            if grep -qE "Error detected while processing|E5113:" "$err_log"; then
+              cat "$err_log" >&2
+              exit 1
+            fi
+          '

@@ -29,6 +29,7 @@
           { name = "mosh"; }
           { name = "nmap"; }
           { name = "shellcheck"; }
+          { name = "shfmt"; }
           { name = "yamlfmt"; }
           { name = "felixkratz/formulae/borders"; }
           { name = "mcat"; }

@@ -22,7 +22,7 @@
         deadnix.enable = true;
         check-yaml = {
           enable = true;
-          files = "^docker/.*\\.ya?ml$";
+          files = "^(docker|\\.github/workflows)/.*\\.ya?ml$";
         };
         shellcheck = {
           enable = true;

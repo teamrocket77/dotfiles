@@ -6,6 +6,8 @@ version = "3543d000dafbc41cc7761d860cfdb24e82154f75",
 })
 
 local formatters_by_ft = {
+	sh = { "shfmt" },
+	bash = { "shfmt" },
 	yaml = { "yamlfmt" },
 	["yaml.gitlab"] = { "yamlfmt" },
 	["yaml.helm"] = { "yamlfmt" },

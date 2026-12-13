@@ -31,7 +31,10 @@ let
           efi.canTouchEfiVariables = true;
         };
         supportedFilesystems = [ "zfs" ];
-        zfs.extraPools = [ "kyogre" ];
+        zfs = {
+          extraPools = [ "kyogre" ];
+          forceImportRoot = false;
+        };
         initrd.availableKernelModules = [
           "xhci_pci"
           "ahci"
@@ -63,7 +66,25 @@ let
       ];
 
       hardware.cpu.intel.updateMicrocode = lib.mkDefault config.hardware.enableRedistributableFirmware;
-      services.xserver.videoDrivers = [ "nvidia" ];
+      services = {
+        xserver.videoDrivers = [ "nvidia" ];
+        smartd = {
+          enable = true;
+          autodetect = true;
+          # Monitor all attributes; short self-test Sun 02:00, long self-test 1st of month 03:00
+          defaults.autodetected = "-a -o on -S on -s (S/../../7/02|L/../01/./03)";
+        };
+        zfs = {
+          autoScrub = {
+            enable = true;
+            interval = "Sun, 04:00";
+          };
+          trim = {
+            enable = true;
+            interval = "Mon, 03:00";
+          };
+        };
+      };
 
       hardware = {
         graphics = {

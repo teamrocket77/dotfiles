@@ -85,6 +85,7 @@ _: {
           nixfmt
           pv
           shellcheck
+          shfmt
           unzip
           wget
           whois
