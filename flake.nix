@@ -1,15 +1,36 @@
 {
-  description = "Example nix-darwin system flake";
+  description = "Corvi's dotfiles — dendritic nix-darwin, NixOS, and Home Manager configuration";
 
   inputs = {
-    nixpkgs.url = "github:NixOS/nixpkgs/nixpkgs-26.05-darwin";
-    nix-darwin.url = "github:nix-darwin/nix-darwin/nix-darwin-26.05";
-    nix-darwin.inputs.nixpkgs.follows = "nixpkgs";
+    nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.05";
+    nixpkgs-darwin.url = "github:NixOS/nixpkgs/nixpkgs-26.05-darwin";
 
-    # home-manager = {
-    #   url = "github:nix-community/home-manager/release-25.11";
-    #   inputs.nixpkgs.follows = "nixpkgs";
-    # };
+    nix-darwin = {
+      url = "github:nix-darwin/nix-darwin/nix-darwin-26.05";
+      inputs.nixpkgs.follows = "nixpkgs-darwin";
+    };
+
+    home-manager = {
+      url = "github:nix-community/home-manager/release-26.05";
+      inputs.nixpkgs.follows = "nixpkgs-darwin";
+    };
+
+    flake-parts = {
+      url = "github:hercules-ci/flake-parts";
+      inputs.nixpkgs-lib.follows = "nixpkgs";
+    };
+
+    import-tree.url = "github:denful/import-tree";
+
+    treefmt-nix = {
+      url = "github:numtide/treefmt-nix";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
+
+    git-hooks-nix = {
+      url = "github:cachix/git-hooks.nix";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
 
     nix-homebrew.url = "github:zhaofengli/nix-homebrew";
     homebrew-core = {
@@ -20,77 +41,22 @@
       url = "github:homebrew/homebrew-cask";
       flake = false;
     };
-    # Brew taps
     aerospace = {
-      url = "github:nikitabobko/AeroSpace";
+      url = "github:nikitabobko/homebrew-tap";
       flake = false;
     };
-    # pinned packages
-    mac-app-util.url = "github:hraban/mac-app-util";
+    homebrew-felixkratz = {
+      url = "github:FelixKratz/homebrew-formulae";
+      flake = false;
+    };
   };
 
   outputs =
-    inputs@{
-      self,
-      nix-darwin,
-      nixpkgs,
-      nix-homebrew,
-      homebrew-core,
-      homebrew-cask,
-      # home-manager,
-      aerospace,
-	  mac-app-util,
-    }:
-    let
-      configuration = { pkgs, ... }:
-        {
-          # Necessary for using flakes on this system.
-          nix.settings.experimental-features = "nix-command flakes";
-		  nix.gc = {
-			  automatic = true;
-			  interval = {
-				  Weekday = 7;
-				  Hour = 8;
-				  Minute = 0;
-			  };
-		  };
-		  nixpkgs.overlays = [
-		  ];
-
-          # Enable alternative shell support in nix-darwin.
-          # programs.fish.enable = true;
-
-          # Set Git commit hash for darwin-version.
-
-          # The platform the configuration will be used on.
-		  environment.shellAliases = {
-			darwin-switch="sudo darwin-rebuild switch --flake ~/dotfiles";
-			darwin-check="sudo darwin-rebuild check --flake ~/dotfiles";
-			g="git";
-		  };
-          programs = {
-            zsh = {
-              enable = true;
-              histSize = 10000;
-            };
-            gnupg.agent = {
-              enable = true;
-              enableSSHSupport = true;
-            };
-          };
-        };
-    in
-    {
-      # Build darwin flake using:
-      # $ darwin-rebuild build --flake .#vice
-      # must use scutil to rename pref options: ComputerName, LocalHostName, HostName
-      darwinConfigurations."vice" = nix-darwin.lib.darwinSystem {
-		specialArgs = { inherit inputs; };
-        modules = [
-          configuration
-          ./nix/mac
-          nix-homebrew.darwinModules.nix-homebrew
-        ];
-      };
+    inputs:
+    inputs.flake-parts.lib.mkFlake { inherit inputs; } {
+      imports = [
+        inputs.flake-parts.flakeModules.modules
+        (inputs.import-tree ./modules)
+      ];
     };
 }
