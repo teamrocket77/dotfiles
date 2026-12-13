@@ -314,3 +314,18 @@ neovimp() {
 	local ft="${1:-text}"
 	pbpaste | nvim -c "setfiletype ${ft}" -
 }
+
+# Run bash strings or scripts on drif@192.168.0.194 via stdin (`bash -s`) so
+# nested quotes and multi-line commands never break over SSH.
+# Usage:
+#   drifsh 'zfs list kyogre && zpool status -v kyogre'
+#   drifsh <<'EOF'
+#     ...
+#   EOF
+drifsh() {
+	if (( $# > 0 )); then
+		printf '%s\n' "$*" | ssh drif@192.168.0.194 'bash -s'
+	else
+		ssh drif@192.168.0.194 'bash -s'
+	fi
+}
