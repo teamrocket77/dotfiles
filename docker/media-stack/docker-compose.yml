@@ -1,0 +1,113 @@
+services:
+  sonarr:
+    image: lscr.io/linuxserver/sonarr:latest
+    container_name: sonarr
+    restart: unless-stopped
+    environment:
+      PUID: 993
+      PGID: 993
+      TZ: America/Los_Angeles
+    volumes:
+      - ${CONFIG_DIR:-./config}/sonarr:/config
+      - /kyogre:/kyogre
+    ports:
+      - "8989:8989"
+    networks:
+      - media
+
+  radarr:
+    image: lscr.io/linuxserver/radarr:latest
+    container_name: radarr
+    restart: unless-stopped
+    environment:
+      PUID: 993
+      PGID: 993
+      TZ: America/Los_Angeles
+    volumes:
+      - ${CONFIG_DIR:-./config}/radarr:/config
+      - /kyogre:/kyogre
+    ports:
+      - "7878:7878"
+    networks:
+      - media
+
+  lidarr:
+    image: lscr.io/linuxserver/lidarr:latest
+    container_name: lidarr
+    restart: unless-stopped
+    environment:
+      PUID: 993
+      PGID: 993
+      TZ: America/Los_Angeles
+    volumes:
+      - ${CONFIG_DIR:-./config}/lidarr:/config
+      - /kyogre:/kyogre
+    ports:
+      - "8686:8686"
+    networks:
+      - media
+
+  prowlarr:
+    image: lscr.io/linuxserver/prowlarr:latest
+    container_name: prowlarr
+    restart: unless-stopped
+    environment:
+      PUID: 993
+      PGID: 993
+      TZ: America/Los_Angeles
+    volumes:
+      - ${CONFIG_DIR:-./config}/prowlarr:/config
+    ports:
+      - "9696:9696"
+    networks:
+      - media
+
+  jackett:
+    image: lscr.io/linuxserver/jackett:latest
+    container_name: jackett
+    restart: unless-stopped
+    environment:
+      PUID: 993
+      PGID: 993
+      TZ: America/Los_Angeles
+      AUTO_UPDATE: "true"
+    volumes:
+      - ${CONFIG_DIR:-./config}/jackett:/config
+      - /kyogre/downloads:/downloads
+    ports:
+      - "9117:9117"
+    networks:
+      - media
+
+  flaresolverr:
+    image: ghcr.io/flaresolverr/flaresolverr:latest
+    container_name: flaresolverr
+    restart: unless-stopped
+    environment:
+      LOG_LEVEL: info
+      TZ: America/Los_Angeles
+    ports:
+      - "8191:8191"
+    networks:
+      - media
+
+  seerr:
+    image: ghcr.io/seerr-team/seerr:latest
+    container_name: seerr
+    init: true
+    user: "993:993"
+    restart: unless-stopped
+    environment:
+      LOG_LEVEL: info
+      TZ: America/Los_Angeles
+      PORT: "5055"
+    volumes:
+      - ${CONFIG_DIR:-./config}/seerr:/app/config
+    ports:
+      - "5055:5055"
+    networks:
+      - media
+
+networks:
+  media:
+    driver: bridge
