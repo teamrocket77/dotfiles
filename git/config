@@ -1,0 +1,33 @@
+# Shared per-user Git config (loaded automatically via XDG at ~/.config/git/config).
+# Put machine-specific identity/signing (user.name, user.email, user.signingkey,
+# commit.gpgsign, tag.gpgsign, gpg.program) in ~/.config/git/local (untracked).
+[init]
+	defaultBranch = main
+[difftool]
+	prompt = false
+[diff]
+	tool = vimdiff
+	algorithm = histogram
+[alias]
+	a = add
+	au = add -u
+	s = status
+	d = diff
+	dn = diff --name-only
+	dc = diff --name-only --cached
+	df = difftool
+	br = branch
+	lo = log --oneline -n 10
+	p = pull
+	c = commit
+	alias = ! git config --get-regexp ^alias\\. | sed -e s/^alias\\.// -e s/\\ /\\ =\\ /
+	lg = lg1
+	lg1 = lg1-specific --all
+	lg2 = lg2-specific --all
+	lg1-specific = log --graph --abbrev-commit --decorate --format=format:'%C(bold blue)%h%C(reset) - %C(bold green)(%ar)%C(reset) %C(white)%s%C(reset) %C(dim white)- %an%C(reset)%C(auto)%d%C(reset)'
+	lg2-specific = log --graph --abbrev-commit --decorate --format=format:'%C(bold blue)%h%C(reset) - %C(bold cyan)%aD%C(reset) %C(bold green)(%ar)%C(reset)%C(auto)%d%C(reset)%n''          %C(white)%s%C(reset) %C(dim white)- %an%C(reset)'
+	tag-auth = tag -l --format='%(refname:short) was tagged by: %(taggername)'
+	top-level = rev-parse --show-toplevel
+	tag-date = for-each-ref --sort=creatordate --format '%(creatordate:short) %(taggername) %(refname:short)' refs/tags
+[include]
+	path = ~/.config/git/local

@@ -5,30 +5,24 @@
 
 # 1. Core Environment
 export XDG_CONFIG_HOME="${XDG_CONFIG_HOME:-$HOME/.config}"
-export GIT_CONFIG_SYSTEM="$XDG_CONFIG_HOME/gitconfig/gitconfig.toml"
 export WEZTERM_CONFIG_DIR="$XDG_CONFIG_HOME/wezterm"
 export HISTFILE="$HOME/.zsh_history"
 export HISTSIZE=100000
 export SAVEHIST=100000
 
-# 2. Git Config Rendering
-# Render the git config only when gitconfig.toml is missing or older than the
-# .erb template (`-nt` is also true when the right-hand file doesn't exist).
-# Changing NAME/EMAIL/SIGNINGKEY alone won't re-render: delete gitconfig.toml.
-# Guarded on ruby too, so non-interactive shells/scripts don't error if ruby is
-# absent (this file now runs for them as well).
-if [[ -d "$XDG_CONFIG_HOME/gitconfig" ]]; then
-    if (( $+commands[ruby] )) \
-        && [[ -f "$XDG_CONFIG_HOME/gitconfig/render-config.rb" \
-        && "$XDG_CONFIG_HOME/gitconfig/config.toml.erb" -nt "$XDG_CONFIG_HOME/gitconfig/gitconfig.toml" ]]; then
-        ruby "$XDG_CONFIG_HOME/gitconfig/render-config.rb"
-    fi
+if [[ -f "$HOME/dotfiles/flake.nix" ]]; then
+    export NH_FLAKE="$HOME/dotfiles"
+    export NH_DARWIN_FLAKE="$HOME/dotfiles"
+    export NH_HOME_FLAKE="$HOME/dotfiles"
+elif [[ -f "$HOME/.config/dotfiles/flake.nix" ]]; then
+    export NH_FLAKE="$HOME/.config/dotfiles"
+    export NH_OS_FLAKE="$HOME/.config/dotfiles"
 fi
 
-# 3. Source personal overrides early
+# 2. Source personal overrides early
 [[ -f ~/personal.sh ]] && source ~/personal.sh
 
-# 4. PATH Management (Defensive style)
+# 3. PATH Management (Defensive style)
 # In .zshenv on purpose: non-interactive shells (nvim :!, scripts) must resolve
 # the same binaries as interactive ones — otherwise a function found here can't
 # find the app it shells out to.
@@ -37,9 +31,20 @@ typeset -U path # zsh trick: keep PATH free of duplicate entries automatically
 # A function so rc (work-init.sh / nix.zsh) can re-run it: for login shells,
 # /etc/zprofile's path_helper moves the system dirs back in front after .zshenv.
 _dotfiles_path() {
-	# Homebrew first so user bins land ahead of it. Login shells also get it from
-	# ~/.zprofile's `brew shellenv`; Nix machines keep their own order.
-	[[ -z "$NIX_PROFILES" ]] && path=(/opt/homebrew/{bin,sbin}(N-/) $path)
+	# Put ARM64 Homebrew ahead of /usr/local/bin (Rosetta brew) so `brew` and
+	# Homebrew formulae resolve to /opt/homebrew, while keeping Nix profiles
+	# ahead of Homebrew on Nix machines.
+	if [[ -z "$NIX_PROFILES" ]]; then
+		path=(/opt/homebrew/{bin,sbin}(N-/) $path)
+	else
+		local -a _hb=(/opt/homebrew/{bin,sbin}(N-/))
+		if (( ${#_hb} > 0 )); then
+			path=(${path:#/opt/homebrew/bin})
+			path=(${path:#/opt/homebrew/sbin})
+			local _idx=${path[(i)/usr/local/bin]}
+			path=(${path[1,$((_idx - 1))]} $_hb ${path[$_idx,-1]})
+		fi
+	fi
 	path=({$HOME/.local/bin,$HOME/bin}(N-/) $path)
 	# The ccm CLI ships inside its tmux plugin (installed by tpm).
 	path=($path $HOME/.config/tmux/plugins/tmux-ccm(N-/))
@@ -56,7 +61,7 @@ _dotfiles_path() {
 }
 _dotfiles_path
 
-# 5. ripgrep config (dotfiles path first, then ~/.config)
+# 4. ripgrep config (dotfiles path first, then ~/.config)
 RG_CONF="nvim/rg.conf"
 if [[ -f "$HOME/dotfiles/$RG_CONF" ]]; then
 	export RIPGREP_CONFIG_PATH="$HOME/dotfiles/$RG_CONF"
