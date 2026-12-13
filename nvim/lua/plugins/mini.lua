@@ -341,7 +341,7 @@ maps.set(
   	-- On the mini.starter/home screen (and other nameless buffers) the current
   	-- buffer has no file path, so mini.open("") errors. Fall back to the cwd.
   	local name = vim.api.nvim_buf_get_name(0)
-  	local path = (name ~= "" and vim.loop.fs_stat(name)) and name or vim.fn.getcwd()
+  	local path = (name ~= "" and vim.uv.fs_stat(name)) and name or vim.fn.getcwd()
   	mini.open(path)
   	-- Force hidden/dotfiles to show for this picker only.
   	mini.refresh({ content = { filter = function() return true end } })
@@ -621,11 +621,6 @@ vim.api.nvim_create_user_command("Todo", function(a)
 		opts
 	)
 end, { bang = true, desc = "Find TODO/FIXME/... in the current project" })
-
-maps.set({ "n", "v" }, "<leader>ca", vim.lsp.buf.code_action, {
-    buffer = 0, 
-    desc = "See available code actions" 
-})
 
 -- LSP symbol navigation via mini.pick (mini.extra)
 maps.set({ "n" }, "gls", function()

@@ -1,14 +1,3 @@
--- kitty-scrollback.nvim launches plain `nvim` (no -u), so it would otherwise load
--- this entire config — mason/LSP/treesitter/cmp and mini.starter — before it can
--- attach. That's the slow start, and mini.starter's VimEnter races the plugin's
--- own VimEnter, which is why you sometimes land on the dashboard instead of the
--- scrollback. The kitten sets KITTY_SCROLLBACK_NVIM=true; in that mode load only
--- the scrollback plugin (which registers its own launch) and skip everything else.
-if vim.env.KITTY_SCROLLBACK_NVIM == "true" then
-  require("plugins.kitty-scrollback")
-  return
-end
-
 local home = os.getenv("HOME")
 local opts = vim.o
 
@@ -64,7 +53,6 @@ vim.opt.path:append("**")
 vim.opt.clipboard:append({ "unnamed" })
 
 vim.opt.hlsearch = true
-vim.g.doge_enable_mappings = 0
 -- Dedicated uv venv for the Python provider:
 --   uv venv --python 3.12 ~/.local/share/nvim/pynvim-venv
 --   uv pip install --python ~/.local/share/nvim/pynvim-venv pynvim
@@ -81,14 +69,6 @@ vim.o.directory = home .. "/.config/nvim/swapfiles/"
 vim.keymap.set('n', '+', '<C-a>', { desc = 'Increment number under cursor' })
 vim.keymap.set('n', '-', '<C-x>', { desc = 'Decrement number under cursor' })
 
--- Window navigation: single-chord maps wrapping the native <C-w> motions, so you
--- can hold Ctrl and tap h/j/k/l to walk across splits (repeatable), the way
--- kitty's winmode hjkl works. Plain keymaps, no plugin.
-vim.keymap.set('n', '<C-h>', '<C-w>h', { desc = 'Go to window left' })
-vim.keymap.set('n', '<C-j>', '<C-w>j', { desc = 'Go to window down' })
-vim.keymap.set('n', '<C-k>', '<C-w>k', { desc = 'Go to window up' })
-vim.keymap.set('n', '<C-l>', '<C-w>l', { desc = 'Go to window right' })
-
 -- Tab navigation: mirrors kitty's winmode n/p. Single-chord, so hold Ctrl and
 -- tap n / p to walk through tabs (repeatable). <leader>1..9 jump straight to a
 -- tab by number (like kitty's winmode 1-5); `{count}gt` also works natively.
@@ -99,10 +79,6 @@ for i = 1, 9 do
 end
 
 vim.keymap.set('n', '<space>e', vim.diagnostic.open_float, { desc = 'Show line diagnostics' })
-
--- Move between diagnostic errors
-vim.keymap.set('n', '[d', vim.diagnostic.goto_prev, { desc = 'Go to previous diagnostic' })
-vim.keymap.set('n', ']d', vim.diagnostic.goto_next, { desc = 'Go to next diagnostic' })
 
 -- Put all project/buffer diagnostics into a list window
 vim.keymap.set('n', '<space>q', vim.diagnostic.setloclist, { desc = 'Open diagnostic list' })
@@ -222,9 +198,9 @@ vim.filetype.add({
   },
   pattern = {
     [".*%.[jJ]enkinsfile$"] = "groovy",
+    [".*%.envrc$"] = "sh",
   },
   extension = {
-    ["*.envrc"] = "sh",
     yml = yaml_ft,
     yaml = yaml_ft,
     -- Helm helper templates (_helpers.tpl, etc.) inside a chart -> helm; other

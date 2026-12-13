@@ -1,12 +1,10 @@
 require("plugins.dap")
-require("plugins.trouble")
 require("plugins.mini")
 require("plugins.conform")
 require("plugins.folke_utils")
 require("plugins.treesitter")
 require("plugins.markview")
 require("plugins.markdown")
-require("plugins.kitty-scrollback")
 -- Must come after plugins.mini so fugitive's :Git overrides mini.git's.
 require("plugins.fugitive")
 require("plugins.tmux-navigation")

@@ -6,14 +6,14 @@ M.required = {
 	{ bin = "cc", why = "compiling treesitter parsers", how = "xcode-select --install" },
 	{ bin = "yamlfmt", why = "YAML formatting via conform", how = ":MasonInstall yamlfmt / brew install yamlfmt" },
 	{ bin = "yaml-language-server", why = "yamlls / helm_ls schema validation", how = ":MasonInstall yaml-language-server" },
-	{ bin = "git", why = "mini.git, git-blame, pickers", how = "brew install git" },
+	{ bin = "git", why = "mini.git, vim-fugitive, pickers", how = "brew install git" },
 	{ bin = "shellcheck", why = "bashls shell diagnostics", how = "brew install shellcheck" },
 }
 
 -- Nix machine only (signalled by $NIX_PROFILES, same as shell/env.sh).
 if (vim.env.NIX_PROFILES or "") ~= "" then
-	table.insert(M.required, { bin = "nixd", why = "Nix LSP", how = "provided via nixpkgs / nix profile" })
-	table.insert(M.required, { bin = "nixfmt", why = "Nix formatting via conform", how = "provided via nix/dev.nix" })
+	table.insert(M.required, { bin = "nixd", why = "Nix LSP", how = "provided via modules/features/dev-tools.nix" })
+	table.insert(M.required, { bin = "nixfmt", why = "Nix formatting via conform", how = "provided via modules/features/dev-tools.nix" })
 end
 
 function M.missing()

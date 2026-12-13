@@ -17,22 +17,10 @@ end
 M.default_config  = function()
 
 	vim.lsp.config("*", {
-		---@param client vim.lsp.Client
+		---@param _client vim.lsp.Client
 		---@param bufnr integer
-		on_attach = function(client, bufnr) end,
-
-		---@param client vim.lsp.Client
-		---@param bufnr integer
-		on_init = function(client, bufnr)
-			local settings = {
-				buffer = 0,
-				id = client.id,
-			}
-			local ft = vim.bo.filetype
-			if client:supports_method("textDocument/inlayHints") and functions.inlay_hint_servers[client.name] == nil then
-				print("Hinting is supported for this server it should be enabled")
-			end
-			local opts = { buffer = 0 }
+		on_attach = function(_client, bufnr)
+			local opts = { buffer = bufnr }
 			vim.keymap.set("n", "gD", vim.lsp.buf.declaration, opts)
 			vim.keymap.set("n", "ga", ":lua vim.lsp.buf.code_action()<CR>", opts)
 			vim.keymap.set("n", "gd", vim.lsp.buf.definition, opts)
@@ -313,7 +301,6 @@ function M.setup(tbl)
 
 	local mason = require("mason")
 	local mason_lsp = require("mason-lspconfig")
-	local lsp = require("lspconfig")
 
 	mason.setup()
 
@@ -352,11 +339,11 @@ end
 
 vim.keymap.set("n", "[d", function()
 	vim.diagnostic.jump({ count = -1, float = 1 })
-end)
+end, { desc = "Prev diagnostic" })
 
 vim.keymap.set("n", "]d", function()
 	vim.diagnostic.jump({ count = 1, float = 1 })
-end)
+end, { desc = "Next diagnostic" })
 
 -- Error-only jumps (all-severity jumps live on ]d / [d above). Moved off
 -- <C-j>/<C-k> so those chords can drive repeatable window navigation.
@@ -367,7 +354,6 @@ end, { desc = "Next error" })
 vim.keymap.set("n", "[e", function()
 	vim.diagnostic.jump({ severity = { vim.diagnostic.severity.ERROR }, count = -1, float = 1 })
 end, { desc = "Prev error" })
-vim.keymap.set("n", "<leader>flt", vim.diagnostic.open_float)
 -- vim.keymap.set("n", "<leader>buf", functions.get_lsp)
 -- vim.keymap.set("n", "<leader>thi", functions.toggle_hints)
 
