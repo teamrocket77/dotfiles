@@ -32,8 +32,11 @@ jobs:
       - name: Magic Nix Cache
         uses: DeterminateSystems/magic-nix-cache-action@main
 
+      - name: Run pre-commit hooks and treefmt
+        run: nix build -L .#checks.x86_64-linux.pre-commit .#checks.x86_64-linux.treefmt --no-link
+
       - name: Run nix flake check
-        run: nix flake check
+        run: nix flake check -L
 
       - name: Evaluate macOS and Home Manager derivations
         run: |

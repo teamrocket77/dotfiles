@@ -329,3 +329,82 @@ drifsh() {
 		ssh drif@192.168.0.194 'bash -s'
 	fi
 }
+
+# Refresh cached *arr API keys from 192.168.0.194 into ~/.config/media-stack/keys.env.
+arr-keys-refresh() {
+	local dir="$HOME/.config/media-stack"
+	local file="$dir/keys.env"
+	mkdir -p "$dir" && chmod 700 "$dir"
+	drifsh '
+		sudo -n bash -c "
+			RKEY=\$(grep -oP \"(?<=<ApiKey>)[^<]+\" /home/drif/code/torrenting/media-stack/config/radarr/config.xml)
+			SKEY=\$(grep -oP \"(?<=<ApiKey>)[^<]+\" /home/drif/code/torrenting/media-stack/config/sonarr/config.xml)
+			LKEY=\$(grep -oP \"(?<=<ApiKey>)[^<]+\" /home/drif/code/torrenting/media-stack/config/lidarr/config.xml)
+			PKEY=\$(grep -oP \"(?<=<ApiKey>)[^<]+\" /home/drif/code/torrenting/media-stack/config/prowlarr/config.xml)
+			JKEY=\$(grep -oP \"(?<=\\\"APIKey\\\": \\\")[^\\\"]+\" /home/drif/code/torrenting/media-stack/config/jackett/Jackett/ServerConfig.json || true)
+			EKEY=\$(grep -oP \"(?<=\\\"apiKey\\\": \\\")[^\\\"]+\" /home/drif/code/torrenting/media-stack/config/seerr/settings.json | head -n 1 || true)
+			printf \"RADARR_URL=\\\"http://radarr.local\\\"\nRADARR_API_KEY=\\\"%s\\\"\n\" \"\$RKEY\"
+			printf \"SONARR_URL=\\\"http://sonarr.local\\\"\nSONARR_API_KEY=\\\"%s\\\"\n\" \"\$SKEY\"
+			printf \"LIDARR_URL=\\\"http://lidarr.local\\\"\nLIDARR_API_KEY=\\\"%s\\\"\n\" \"\$LKEY\"
+			printf \"PROWLARR_URL=\\\"http://prowlarr.local\\\"\nPROWLARR_API_KEY=\\\"%s\\\"\n\" \"\$PKEY\"
+			printf \"JACKETT_URL=\\\"http://jackett.local\\\"\nJACKETT_API_KEY=\\\"%s\\\"\n\" \"\$JKEY\"
+			printf \"SEERR_URL=\\\"http://seerr.local\\\"\nSEERR_API_KEY=\\\"%s\\\"\n\" \"\$EKEY\"
+		"
+	' > "$file" && chmod 600 "$file" && echo "arr-keys-refresh: updated $file"
+}
+
+# Call an authenticated *arr API endpoint using ~/.config/media-stack/keys.env.
+# Usage: arr-api <radarr|sonarr|lidarr|prowlarr|seerr> <path> [curl-args...]
+arr-api() {
+	local svc="$1" endpoint="$2"
+	if [[ -z "$svc" || -z "$endpoint" ]]; then
+		echo "usage: arr-api <radarr|sonarr|lidarr|prowlarr|seerr> <path> [curl-args...]" >&2
+		return 1
+	fi
+	shift 2
+	local keys_file="$HOME/.config/media-stack/keys.env"
+	if [[ ! -r "$keys_file" ]]; then
+		echo "arr-api: $keys_file not found (run arr-keys-refresh)" >&2
+		return 1
+	fi
+	(
+		set -a
+		# shellcheck source=/dev/null
+		source "$keys_file"
+		set +a
+		local url key
+		case "$svc" in
+			radarr)   url="$RADARR_URL";   key="$RADARR_API_KEY" ;;
+			sonarr)   url="$SONARR_URL";   key="$SONARR_API_KEY" ;;
+			lidarr)   url="$LIDARR_URL";   key="$LIDARR_API_KEY" ;;
+			prowlarr) url="$PROWLARR_URL"; key="$PROWLARR_API_KEY" ;;
+			seerr)    url="$SEERR_URL";    key="$SEERR_API_KEY" ;;
+			*) echo "arr-api: unknown service '$svc'" >&2; exit 1 ;;
+		esac
+		curl -sf -H "X-Api-Key: $key" "$@" "${url}${endpoint}"
+	)
+}
+
+# Print a one-line-per-issue health summary across Radarr, Sonarr, Lidarr, and Prowlarr.
+arr-health() {
+	local entry svc ep out
+	for entry in "radarr:/api/v3/health" "sonarr:/api/v3/health" "lidarr:/api/v1/health" "prowlarr:/api/v1/health"; do
+		svc="${entry%%:*}"
+		ep="${entry#*:}"
+		out=$(arr-api "$svc" "$ep") || { echo "$svc: request failed" >&2; continue; }
+		printf '%s' "$out" | python3 -c "
+import json, sys
+items = json.load(sys.stdin)
+svc = '$svc'
+if not items:
+    print(f'{svc}: OK')
+for i in items:
+    print(f\"{svc} [{i.get('type','?')}] {i.get('source','')}: {i.get('message','')}\")
+"
+	done
+}
+
+# Trigger an immediate Recyclarr TRaSH Guides sync on 192.168.0.194.
+arr-sync() {
+	drifsh 'docker exec recyclarr recyclarr sync'
+}

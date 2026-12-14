@@ -12,8 +12,15 @@ services:
       - /kyogre:/kyogre
     ports:
       - "8989:8989"
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sf http://localhost:8989/ping || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
     networks:
       - media
+      - wg-bitorrent_default
 
   radarr:
     image: lscr.io/linuxserver/radarr:latest
@@ -28,8 +35,15 @@ services:
       - /kyogre:/kyogre
     ports:
       - "7878:7878"
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sf http://localhost:7878/ping || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
     networks:
       - media
+      - wg-bitorrent_default
 
   lidarr:
     image: lscr.io/linuxserver/lidarr:latest
@@ -44,8 +58,15 @@ services:
       - /kyogre:/kyogre
     ports:
       - "8686:8686"
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sf http://localhost:8686/ping || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
     networks:
       - media
+      - wg-bitorrent_default
 
   prowlarr:
     image: lscr.io/linuxserver/prowlarr:latest
@@ -59,6 +80,12 @@ services:
       - ${CONFIG_DIR:-./config}/prowlarr:/config
     ports:
       - "9696:9696"
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sf http://localhost:9696/ping || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
     networks:
       - media
 
@@ -76,6 +103,12 @@ services:
       - /kyogre/downloads:/downloads
     ports:
       - "9117:9117"
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sf http://localhost:9117/UI/Login >/dev/null || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
     networks:
       - media
 
@@ -88,6 +121,12 @@ services:
       TZ: America/Los_Angeles
     ports:
       - "8191:8191"
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sf http://localhost:8191/health >/dev/null || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
     networks:
       - media
 
@@ -105,9 +144,34 @@ services:
       - ${CONFIG_DIR:-./config}/seerr:/app/config
     ports:
       - "5055:5055"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:5055/api/v1/status >/dev/null || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
+    networks:
+      - media
+      - jellyfin_default
+
+  recyclarr:
+    image: ghcr.io/recyclarr/recyclarr:8
+    container_name: recyclarr
+    user: "993:993"
+    restart: unless-stopped
+    environment:
+      TZ: America/Los_Angeles
+      CRON_SCHEDULE: "0 4 * * *"
+    volumes:
+      - ${CONFIG_DIR:-./config}/recyclarr:/config
+      - ./recyclarr.yml:/config/recyclarr.yml:ro
     networks:
       - media
 
 networks:
   media:
     driver: bridge
+  wg-bitorrent_default:
+    external: true
+  jellyfin_default:
+    external: true

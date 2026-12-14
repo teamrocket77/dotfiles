@@ -36,6 +36,27 @@ Mounting `/kyogre:/kyogre` preserves existing library paths in the `*arr` databa
      --sudo
    ```
 
+## Automated deployment (`nixos-switch`)
+
+`systemd.services.media-stack` in [nixos-media-host.nix](../../modules/features/nixos-media-host.nix) automatically copies `docker-compose.yml` and `recyclarr.yml` to `/home/drif/code/torrenting/media-stack/`, refreshes `config/recyclarr/secrets.yml` from Radarr/Sonarr `config.xml`, and runs `docker-compose up -d --remove-orphans` on boot and on `nixos-switch`.
+
+## TRaSH Guides sync (Recyclarr)
+
+`recyclarr` (`ghcr.io/recyclarr/recyclarr:8`) runs in headless cron mode (`0 4 * * *`) and syncs `recyclarr.yml` (`HD Bluray + WEB` for Radarr, `WEB-1080p` for Sonarr). It has no Web UI; synced profiles appear in `http://radarr.local` and `http://sonarr.local`.
+
+Create untracked `./config/recyclarr/secrets.yml` (`chmod 600`, `chown 993:993`) with:
+
+```yaml
+radarr_api_key: <radarr-api-key>
+sonarr_api_key: <sonarr-api-key>
+```
+
+Trigger a manual sync anytime:
+
+```sh
+docker exec recyclarr recyclarr sync
+```
+
 ## Deduplicating `/kyogre` & fixing permissions
 
 Also fix `PGID=933` -> `PGID=993` in `/home/drif/code/torrenting/jellyfin/docker-compose.yml` so Jellyfin matches `sys_user` (`993`).

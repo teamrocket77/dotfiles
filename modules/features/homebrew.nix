@@ -33,6 +33,7 @@
           { name = "yamlfmt"; }
           { name = "felixkratz/formulae/borders"; }
           { name = "mcat"; }
+          { name = "gh"; }
         ];
         casks = [
           { name = "font-jetbrains-mono-nerd-font"; }

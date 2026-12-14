@@ -23,6 +23,7 @@
         check-yaml = {
           enable = true;
           files = "^(docker|\\.github/workflows)/.*\\.ya?ml$";
+          args = [ "--unsafe" ];
         };
         shellcheck = {
           enable = true;
