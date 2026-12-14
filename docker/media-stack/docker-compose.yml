@@ -154,6 +154,28 @@ services:
       - media
       - jellyfin_default
 
+  bazarr:
+    image: lscr.io/linuxserver/bazarr:latest
+    container_name: bazarr
+    restart: unless-stopped
+    environment:
+      PUID: 993
+      PGID: 993
+      TZ: America/Los_Angeles
+    volumes:
+      - ${CONFIG_DIR:-./config}/bazarr:/config
+      - /kyogre:/kyogre
+    ports:
+      - "6767:6767"
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sf http://localhost:6767/ >/dev/null || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
+    networks:
+      - media
+
   recyclarr:
     image: ghcr.io/recyclarr/recyclarr:8
     container_name: recyclarr

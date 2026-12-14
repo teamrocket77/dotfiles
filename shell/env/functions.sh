@@ -343,22 +343,24 @@ arr-keys-refresh() {
 			PKEY=\$(grep -oP \"(?<=<ApiKey>)[^<]+\" /home/drif/code/torrenting/media-stack/config/prowlarr/config.xml)
 			JKEY=\$(grep -oP \"(?<=\\\"APIKey\\\": \\\")[^\\\"]+\" /home/drif/code/torrenting/media-stack/config/jackett/Jackett/ServerConfig.json || true)
 			EKEY=\$(grep -oP \"(?<=\\\"apiKey\\\": \\\")[^\\\"]+\" /home/drif/code/torrenting/media-stack/config/seerr/settings.json | head -n 1 || true)
+			BKEY=\$(awk \"/^auth:/{f=1;next} f && /apikey:/{print \\\$2; exit}\" /home/drif/code/torrenting/media-stack/config/bazarr/config/config.yaml 2>/dev/null || true)
 			printf \"RADARR_URL=\\\"http://radarr.local\\\"\nRADARR_API_KEY=\\\"%s\\\"\n\" \"\$RKEY\"
 			printf \"SONARR_URL=\\\"http://sonarr.local\\\"\nSONARR_API_KEY=\\\"%s\\\"\n\" \"\$SKEY\"
 			printf \"LIDARR_URL=\\\"http://lidarr.local\\\"\nLIDARR_API_KEY=\\\"%s\\\"\n\" \"\$LKEY\"
 			printf \"PROWLARR_URL=\\\"http://prowlarr.local\\\"\nPROWLARR_API_KEY=\\\"%s\\\"\n\" \"\$PKEY\"
 			printf \"JACKETT_URL=\\\"http://jackett.local\\\"\nJACKETT_API_KEY=\\\"%s\\\"\n\" \"\$JKEY\"
 			printf \"SEERR_URL=\\\"http://seerr.local\\\"\nSEERR_API_KEY=\\\"%s\\\"\n\" \"\$EKEY\"
+			printf \"BAZARR_URL=\\\"http://bazarr.local\\\"\nBAZARR_API_KEY=\\\"%s\\\"\n\" \"\$BKEY\"
 		"
 	' > "$file" && chmod 600 "$file" && echo "arr-keys-refresh: updated $file"
 }
 
 # Call an authenticated *arr API endpoint using ~/.config/media-stack/keys.env.
-# Usage: arr-api <radarr|sonarr|lidarr|prowlarr|seerr> <path> [curl-args...]
+# Usage: arr-api <radarr|sonarr|lidarr|prowlarr|seerr|bazarr> <path> [curl-args...]
 arr-api() {
 	local svc="$1" endpoint="$2"
 	if [[ -z "$svc" || -z "$endpoint" ]]; then
-		echo "usage: arr-api <radarr|sonarr|lidarr|prowlarr|seerr> <path> [curl-args...]" >&2
+		echo "usage: arr-api <radarr|sonarr|lidarr|prowlarr|seerr|bazarr> <path> [curl-args...]" >&2
 		return 1
 	fi
 	shift 2
@@ -379,6 +381,7 @@ arr-api() {
 			lidarr)   url="$LIDARR_URL";   key="$LIDARR_API_KEY" ;;
 			prowlarr) url="$PROWLARR_URL"; key="$PROWLARR_API_KEY" ;;
 			seerr)    url="$SEERR_URL";    key="$SEERR_API_KEY" ;;
+			bazarr)   url="$BAZARR_URL";   key="$BAZARR_API_KEY" ;;
 			*) echo "arr-api: unknown service '$svc'" >&2; exit 1 ;;
 		esac
 		curl -sf -H "X-Api-Key: $key" "$@" "${url}${endpoint}"

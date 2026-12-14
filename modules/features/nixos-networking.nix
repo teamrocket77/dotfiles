@@ -12,6 +12,7 @@ let
     seerr = 5055;
     qbittorrent = 8081;
     lounge = 9000;
+    bazarr = 6767;
   };
 in
 {

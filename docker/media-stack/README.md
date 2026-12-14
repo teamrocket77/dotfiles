@@ -1,6 +1,6 @@
 # Media Stack (Docker Compose)
 
-Replaces the native NixOS systemd services (`sonarr`, `radarr`, `lidarr`, `prowlarr`, `jackett`, `flaresolverr`, `seerr`) with Docker containers running under `PUID=993` / `PGID=993` (`jellyfin:sys_user` on the NixOS host).
+Replaces the native NixOS systemd services (`sonarr`, `radarr`, `lidarr`, `prowlarr`, `jackett`, `flaresolverr`, `seerr`) with Docker containers (plus `bazarr` and `recyclarr`) running under `PUID=993` / `PGID=993` (`jellyfin:sys_user` on the NixOS host).
 
 Mounting `/kyogre:/kyogre` preserves existing library paths in the `*arr` databases and keeps hardlinks / atomic moves working on the ZFS pool.
 
