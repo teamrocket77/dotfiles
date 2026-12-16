@@ -51,6 +51,8 @@ _: {
           set -euo pipefail
           stack_dir="/home/drif/code/torrenting/media-stack"
           mkdir -p "$stack_dir/config/recyclarr"
+          install -d -m 0755 -o 993 -g 993 "$stack_dir/config/romarr"
+          install -d -m 0775 -o 993 -g 993 /kyogre/roms
           install -m 0644 -o drif -g users ${../../docker/media-stack/docker-compose.yml} "$stack_dir/docker-compose.yml"
           install -m 0644 -o drif -g users ${../../docker/media-stack/recyclarr.yml} "$stack_dir/recyclarr.yml"
 

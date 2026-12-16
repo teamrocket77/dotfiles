@@ -190,6 +190,62 @@ services:
     networks:
       - media
 
+  romarr:
+    image: ghcr.io/blizzhacker/romarr:latest
+    container_name: romarr
+    restart: unless-stopped
+    environment:
+      PUID: 993
+      PGID: 993
+      UMASK: "002"
+      TZ: America/Los_Angeles
+      LIBRARY_KIND: folder
+      LIBRARY_PATH: /kyogre/roms
+    env_file:
+      - path: ./romarr.env
+        required: false
+    volumes:
+      - ${CONFIG_DIR:-./config}/romarr:/config
+      - /kyogre:/kyogre
+    ports:
+      - "6868:6868"
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "python",
+          "-c",
+          "import os,urllib.request;urllib.request.urlopen('http://127.0.0.1:'+os.environ.get('ROMARR_PORT','6868')+'/api/health',timeout=4)",
+        ]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
+    networks:
+      - media
+      - wg-bitorrent_default
+
+  clamav:
+    image: clamav/clamav:latest
+    container_name: clamav
+    restart: unless-stopped
+    environment:
+      TZ: America/Los_Angeles
+      CLAMD_CONF_MaxFileSize: "2000M"
+      CLAMD_CONF_MaxScanSize: "4000M"
+      CLAMD_CONF_StreamMaxLength: "2000M"
+    volumes:
+      - clamav-db:/var/lib/clamav
+      - /kyogre/roms:/kyogre/roms:ro
+    healthcheck:
+      test: ["CMD", "clamdcheck.sh"]
+      interval: 60s
+      timeout: 10s
+      retries: 3
+      start_period: 6m
+    networks:
+      - media
+
 networks:
   media:
     driver: bridge
@@ -197,3 +253,6 @@ networks:
     external: true
   jellyfin_default:
     external: true
+
+volumes:
+  clamav-db:
