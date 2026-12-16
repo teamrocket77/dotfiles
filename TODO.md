@@ -4,6 +4,23 @@
 - [ ] Adopt `sops-nix` or `agenix` (using NixOS host SSH key + personal age key) so secrets can live encrypted in Git.
 - [ ] Migrate `romarr.env`, `*arr` API keys (currently scraped from XML in `media-stack.service`), VPN/WireGuard keys, and future OTel/bouncer credentials to declarative secrets.
 
+## Unified Docker Compose Stack (Torrenting & Media)
+- [ ] Consolidate all `/home/drif/code/torrenting` stacks into `docker/` (single unified `docker-compose.yml` or Compose `include:` files) on one shared `media` bridge network so `external: true` networks (`wg-bitorrent_default`, `jellyfin_default`) are no longer needed and `systemd.services.media-stack` manages everything reproducibly:
+  - **`media-stack` (already in `docker/media-stack/docker-compose.yml`):** `sonarr`, `radarr`, `lidarr`, `prowlarr`, `jackett`, `flaresolverr`, `seerr`, `bazarr`, `recyclarr`, `romarr`, `clamav` (`PUID/PGID=993`).
+  - **`jellyfin` (`/home/drif/code/torrenting/jellyfin/docker-compose.yml`):**
+    - `lscr.io/linuxserver/jellyfin:10.11.11`, port `8096`, `PUID/PGID=993`, `JELLYFIN_PublishedServerUrl=192.168.0.194`.
+    - NVIDIA CDI GPU reservation (`driver: cdi`, `capabilities: [gpu]`, `device_ids: [nvidia.com/gpu=all]`).
+    - State currently lives in `./alt_config:/config:rw` (note `alt_config`, not `config`); media mounts `/kyogre/{movies,shows,music}`.
+    - Normalize `TZ=Europe/Madrid` → `America/Los_Angeles` when migrating.
+  - **`wg-bitorrent` (`/home/drif/code/torrenting/wg-bitorrent/docker-compose.yml`):**
+    - `gluetun` (`qmcgaw/gluetun:latest`, `cap_add: [NET_ADMIN]`, `/dev/net/tun`, `VPN_SERVICE_PROVIDER=custom`, `OPENVPN_CUSTOM_CONFIG=/gluetun/custom.conf`, mounts `./gluetun:/gluetun`, ports `8081`, `8888`, `8388/{tcp,udp}`, healthcheck `wget -qO- https://ifconfig.me`).
+    - `qbittorrent` (`lscr.io/linuxserver/qbittorrent:libtorrentv1`, `container_name: bit`, `network_mode: service:gluetun`, `depends_on: gluetun (service_healthy)`, `PUID/PGID=993`, `WEBUI_PORT=8081`, `TORRENTING_PORT=6881`, mounts `./qb-config:/config` and `/kyogre/downloads:/downloads:rw`).
+    - Normalize `TZ=Europe/London` → `America/Los_Angeles` when migrating.
+- [ ] Keep all secret files **out of plaintext Git** (this repo is public — encrypt with `sops-nix`/`agenix` or keep untracked on `nixos`):
+  - `/home/drif/code/torrenting/wg-bitorrent/gluetun/custom.conf` (and legacy `mullvad_config_linux_se_mma/mullvad_userpass.txt`, `wg_confs/wg0.conf`) — VPN credentials and private keys.
+  - `/home/drif/code/torrenting/media-stack/romarr.env` — `ROMARR_VIRUSTOTAL_API_KEY` (and any IGDB credentials).
+  - `*arr` API keys in `media-stack/config/*/config.xml`.
+
 ## OpenTelemetry (OTel) Observability Stack
 - [ ] Deploy `opentelemetry-collector` on NixOS (native NixOS service or container) collecting:
   - Host metrics (`hostmetrics`)
@@ -14,13 +31,12 @@
 - [ ] Enable OTel export from Antigravity CLI/SDK if desired, and instrument custom scripts (`docker/media-stack/rom-scanner.py`, `media-stack`).
 
 ## Remote IRC Bouncer + Local Halloy Client
-- [ ] Run an IRC bouncer on NixOS (e.g., `services.soju` or `znc`) over Tailscale so IRC connections stay online 24/7 with scrollback/history.
+- [ ] Run an IRC bouncer on NixOS (e.g., `services.soju` or `znc`) over Tailscale so IRC connections stay online 24/7 with scrollback/history (and evaluate retiring or replacing `/home/drif/repos/services/irc` `lounge` on port `9000`).
 - [ ] Symlink `halloy/config.toml` via Home Manager on macOS and point Halloy at the NixOS bouncer over Tailscale (storing bouncer credentials in secrets management).
 
 ## NixOS Server Polish & Hardening
 - [ ] Enable automatic Nix GC and store optimisation on NixOS (`nix.gc` / `nix.optimise` or `programs.nh.clean` in `modules/nix.nix` / `modules/features/nh.nix`).
 - [ ] Share Neovim / zsh / tmux dotfiles on NixOS (e.g., Home Manager on NixOS or shared modules) instead of separate inline `modules/features/tmux.nix` and legacy `vim-full` + `YouCompleteMe` in `modules/features/vim.nix`.
-- [ ] Consolidate untracked `jellyfin` and `wg-bitorrent` Compose stacks into `docker/` (unified `docker-compose.yml` or Compose `include:`) to remove `external: true` network dependencies.
 - [ ] Tighten NixOS firewall in `modules/features/nixos-networking.nix` (scope `*arr`/NFS ports to LAN/Tailscale or loopback behind Caddy) and explicitly set `services.openssh.settings.PasswordAuthentication = false`.
 
 ## macOS Config Polish
