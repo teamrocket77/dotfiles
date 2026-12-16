@@ -29,15 +29,19 @@ _: {
       };
     };
 
-    homeManager.user-corvi = {
-      home = {
-        username = "corvi";
-        homeDirectory = "/Users/corvi";
-        stateVersion = "25.11";
-        sessionPath = [ "$HOME/.nix-profile/bin" ];
-        sessionVariables = { };
+    homeManager.user-corvi =
+      { config, ... }:
+      {
+        home = {
+          username = "corvi";
+          homeDirectory = "/Users/corvi";
+          stateVersion = "25.11";
+          sessionPath = [ "$HOME/.nix-profile/bin" ];
+          sessionVariables = { };
+          file.".gemini/config/skills".source =
+            config.lib.file.mkOutOfStoreSymlink "/Users/corvi/dotfiles/agents/skills";
+        };
+        programs.home-manager.enable = true;
       };
-      programs.home-manager.enable = true;
-    };
   };
 }
