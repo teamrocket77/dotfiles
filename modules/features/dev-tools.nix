@@ -21,6 +21,7 @@ _: {
           nodejs_24
           obsidian
           pv
+          rclone
           ripgrep
           rustc
           tenv
@@ -84,6 +85,7 @@ _: {
           nixd
           nixfmt
           pv
+          rclone
           shellcheck
           shfmt
           unzip

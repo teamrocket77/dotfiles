@@ -29,7 +29,6 @@ if (( $+commands[terraform] )); then
 fi
 
 if [ "$USER" = "corvi" ]; then
-	alias tailscale="/Users/corvi/go/bin/Tailscale"
 	alias sshVulpix="ssh vulpix@192.168.0.246 -p 17070"
 	alias sshv="ssh vulpix@192.168.0.246"
 	alias sshDrif="ssh drif@192.168.0.194"
