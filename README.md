@@ -66,16 +66,15 @@ home-manager switch --flake ~/dotfiles#corvi
 home-manager build --flake ~/dotfiles#corvi
 
 # NixOS server (built & deployed over SSH from Mac via `nh`)
-# `SSH_AUTH_SOCK=""` avoids `nh` running `ssh-add` against gpg-agent when `enableSSHSupport = true`.
-SSH_AUTH_SOCK="" nh os switch ~/dotfiles -H nixos \
+nh os switch ~/dotfiles -H nixos \
   --target-host drif@192.168.0.194 \
   --build-host drif@192.168.0.194 \
   -e passwordless
-SSH_AUTH_SOCK="" nh os switch -n ~/dotfiles -H nixos \
+nh os switch -n ~/dotfiles -H nixos \
   --target-host drif@192.168.0.194 \
   --build-host drif@192.168.0.194 \
   -e passwordless
-SSH_AUTH_SOCK="" nh os build ~/dotfiles -H nixos \
+nh os build ~/dotfiles -H nixos \
   --build-host drif@192.168.0.194
 
 # NixOS server (raw nixos-rebuild fallback)

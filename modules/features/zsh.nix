@@ -6,10 +6,6 @@ _: {
         histSize = 10000;
       };
       environment.shellAliases = {
-        darwin-switch = "sudo darwin-rebuild switch --flake ~/dotfiles#vice";
-        darwin-check = "sudo darwin-rebuild check --flake ~/dotfiles#vice";
-        nixos-switch = "nixos-rebuild switch --flake ~/dotfiles#nixos --target-host drif@192.168.0.194 --build-host drif@192.168.0.194 --sudo";
-        nixos-check = "nixos-rebuild dry-activate --flake ~/dotfiles#nixos --target-host drif@192.168.0.194 --build-host drif@192.168.0.194 --sudo";
         g = "git";
       };
     };
@@ -22,8 +18,8 @@ _: {
         shellInit = "";
         shellAliases = {
           ll = "ls -l";
-          check = "nixos-rebuild dry-activate --sudo --flake ~/.config/dotfiles#nixos";
-          switch = "nixos-rebuild switch --sudo --flake ~/.config/dotfiles#nixos";
+          check = "nh os switch -n";
+          switch = "nh os switch";
         };
         histSize = 10000;
         histFile = "$HOME/.zsh_history";
@@ -55,12 +51,12 @@ _: {
             fi
           '';
           shellAliases = {
-            darwin-switch = "sudo darwin-rebuild switch --flake ~/dotfiles#vice";
-            darwin-check = "sudo darwin-rebuild check --flake ~/dotfiles#vice";
-            home-switch = "home-manager switch --flake ~/dotfiles#corvi";
-            home-check = "home-manager build --flake ~/dotfiles#corvi";
-            nixos-switch = "nixos-rebuild switch --flake ~/dotfiles#nixos --target-host drif@192.168.0.194 --build-host drif@192.168.0.194 --sudo";
-            nixos-check = "nixos-rebuild dry-activate --flake ~/dotfiles#nixos --target-host drif@192.168.0.194 --build-host drif@192.168.0.194 --sudo";
+            darwin-switch = "nh darwin switch ~/dotfiles -H vice";
+            darwin-check = "nh darwin build ~/dotfiles -H vice";
+            home-switch = "nh home switch ~/dotfiles -c corvi";
+            home-check = "nh home build ~/dotfiles -c corvi";
+            nixos-switch = "nh os switch ~/dotfiles -H nixos --target-host drif@192.168.0.194 --build-host drif@192.168.0.194 -e passwordless";
+            nixos-check = "nh os switch -n ~/dotfiles -H nixos --target-host drif@192.168.0.194 --build-host drif@192.168.0.194 -e passwordless";
           };
           plugins = [
             {

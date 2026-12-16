@@ -9,10 +9,13 @@
       };
     in
     {
-      environment.systemPackages = [
-        pkgsUnstable.antigravity-cli
-        pkgs.bubblewrap
-        pkgs.socat
-      ];
+      environment = {
+        systemPackages = [
+          pkgsUnstable.antigravity-cli
+          pkgs.bubblewrap
+          pkgs.socat
+        ];
+        variables.AGY_CLI_DISABLE_AUTO_UPDATE = "true";
+      };
     };
 }

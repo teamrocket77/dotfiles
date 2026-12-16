@@ -5,8 +5,8 @@ _: {
       shellAliases = {
         sudo = "sudo -E ";
         ll = "ls -l";
-        check = "nixos-rebuild dry-activate --sudo --flake ~/.config/dotfiles#nixos";
-        switch = "nixos-rebuild switch --sudo --flake ~/.config/dotfiles#nixos";
+        check = "nh os switch -n";
+        switch = "nh os switch";
       };
     };
   };
