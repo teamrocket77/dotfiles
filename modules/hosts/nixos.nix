@@ -129,6 +129,8 @@ in
         desktop
         networking
         media-host
+        rex
+        antigravity
         nh
       ])
       ++ [ hardware ];
