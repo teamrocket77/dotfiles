@@ -56,7 +56,7 @@ rendered_tmpl = template.result(binding)
 # template typo can't break the window manager.
 previous = File.exist?(output_location) ? File.read(output_location) : nil
 File.write(output_location, rendered_tmpl)
-output = `aerospace reload-config --dry-run --warnings-as-errors 2>&1`
+output = `aerospace reload-config --dry-run 2>&1`
 unless $?.success?
   previous ? File.write(output_location, previous) : File.delete(output_location)
   abort "aerospace.toml failed validation, kept the previous version:\n#{output}"

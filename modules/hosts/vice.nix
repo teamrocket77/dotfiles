@@ -28,7 +28,6 @@
           firefox
           terminals
           dev-tools
-          aerospace
           nh
         ];
       };
