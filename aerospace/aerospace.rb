@@ -12,6 +12,8 @@ end
 
 detected_settings = [
     rule('md.obsidian', 'move-node-to-workspace u'),
+    rule('com.apple.ActivityMonitor', 'layout floating'),
+    rule('org.nxnative.launcher', 'move-node-to-workspace o'),
 ]
 
 if ENV.key?("WORK")

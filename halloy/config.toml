@@ -1,0 +1,21 @@
+# Halloy config.
+#
+# For a complete list of available options,
+# please visit https://halloy.chat/configuration.html
+
+[servers.liberachat]
+nickname = "halloy8910"
+server = "irc.libera.chat"
+channels = ["#halloy"]
+
+[servers.asahi]
+nickname = "kaleryeblueberryoboe"
+server = "irc.oftc.net"
+channels = [
+	"#asahi",
+	"#asahi-dev",
+	"#asahi-re",
+	"#asahi-gpu",
+	"#asahi-alt",
+	"#asahi-stream",
+]
