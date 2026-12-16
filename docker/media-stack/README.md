@@ -1,6 +1,6 @@
 # Media Stack (Docker Compose)
 
-Replaces the native NixOS systemd services (`sonarr`, `radarr`, `lidarr`, `prowlarr`, `jackett`, `flaresolverr`, `seerr`) with Docker containers (plus `bazarr` and `recyclarr`) running under `PUID=993` / `PGID=993` (`jellyfin:sys_user` on the NixOS host).
+Replaces the native NixOS systemd services (`sonarr`, `radarr`, `lidarr`, `prowlarr`, `jackett`, `flaresolverr`, `seerr`) with Docker containers (plus `bazarr`, `recyclarr`, `romarr`, and `clamav`) running under `PUID=993` / `PGID=993` (`jellyfin:sys_user` on the NixOS host; `clamav` uses its own container user with a named volume `clamav-db`).
 
 Mounting `/kyogre:/kyogre` preserves existing library paths in the `*arr` databases and keeps hardlinks / atomic moves working on the ZFS pool.
 
@@ -74,3 +74,31 @@ ssh -t drif@192.168.0.194 'sudo ~/dedup-media.sh --all --fix-perms --apply'
 ./dedup-media.sh --all --fix-perms
 sudo ./dedup-media.sh --all --fix-perms --apply
 ```
+
+## ROMarr, Safety Scanning & NFS
+
+ROMarr is exposed at `http://romarr.local` (port `6868`), stores state in `./config/romarr`, and manages your game library at `/kyogre/roms` (sharing `/kyogre:/kyogre` for ZFS hardlinks).
+
+- **Indexers, Download Client & Metadata:** Connects to Prowlarr (`http://prowlarr:9696`), qBittorrent (`http://gluetun:8081` on `wg-bitorrent_default`, mapping `/downloads` -> `/kyogre/downloads`), FlareSolverr (`http://flaresolverr:8191`), and IGDB metadata.
+- **ClamAV (`clamav:3310`):** `clamav` is configured with `MaxFileSize=2000M`, `StreamMaxLength=2000M`, `MaxScanSize=4000M`, and mounts `/kyogre/roms:/kyogre/roms:ro`. Because ClamAV has a hard ~4 GB limit per streamed file (which blocks large Switch/disc images), ROMarr's blocking pre-import hook (`clamav_enabled`) is disabled; run on-demand scans on unpacked folders anytime via:
+  ```sh
+  docker exec clamav clamdscan --multiscan /kyogre/roms/<path>
+  ```
+- **Automated background scanner (`rom-scanner.timer`):** Runs `docker/media-stack/rom-scanner.py` 5 minutes after boot and every 30 minutes (`Persistent = true`):
+  - **ClamAV:** Scans files `<= 1950 MiB` (larger files are recorded as `skipped_size`).
+  - **VirusTotal:** Queries SHA-256 hashes (using `ROMARR_VIRUSTOTAL_API_KEY` from untracked `romarr.env`) for files `<= 650 MiB` across executables/scripts, archives, and common ROM extensions (`16`s spacing, `100` lookups/run cap; `404` = `not_found`, `429` defers cleanly).
+  - **State & Alerts:** Caches `(size, mtime_ns)` in `/var/lib/rom-scanner/state.json`, writes summaries to `/var/lib/rom-scanner/last-run.json`, and logs any hits as `[ALERT]` in `journalctl` and `/var/lib/rom-scanner/alerts.log` without deleting files.
+  ```sh
+  sudo systemctl start rom-scanner
+  sudo journalctl -u rom-scanner -n 30
+  sudo cat /var/lib/rom-scanner/alerts.log
+  sudo cat /var/lib/rom-scanner/last-run.json
+  ```
+- **VirusTotal (optional):** Create untracked `/home/drif/code/torrenting/media-stack/romarr.env` (`chmod 600`) with `ROMARR_VIRUSTOTAL_API_KEY=<key>`, then run `sudo systemctl restart media-stack`.
+- **NFS & macOS Mount:** `/kyogre/roms` is exported over NFSv4.1 (`all_squash` -> `993:993`) to `192.168.0.0/16` and `100.64.0.0/10` (Tailscale). On macOS, use `~/dotfiles/scripts/mount-roms.sh [mount|unmount|status]` (`ROM_SERVER=100.122.66.79` over Tailscale).
+- **`.nup` Validation (`seedds/nxnative`):** Verify `.nup` containers against their SHA-256 manifests without keys:
+  ```sh
+  nix develop dotfiles#nup -c nupverify /kyogre/roms/switch-2/<game>.nup
+  # or one-shot:
+  nix run dotfiles#nupverify -- /kyogre/roms/switch-2/<game>.nup
+  ```
