@@ -29,8 +29,11 @@ in
             [
               53
               80
+              111
+              2049
               8050
               8080
+              20048
               tailScalePort
             ]
             ++ lib.attrValues localServices
@@ -38,12 +41,15 @@ in
           allowedUDPPorts = [
             53
             80
+            111
+            2049
             5055
             6881
             8050
             8081
             8096
             9117
+            20048
             tailScalePort
             51280
           ];

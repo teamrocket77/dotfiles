@@ -24,8 +24,21 @@ _: {
         };
       };
 
+      services.nfs.server = {
+        enable = true;
+        mountdPort = 20048;
+        exports = ''
+          /kyogre/roms 192.168.0.0/16(rw,fsid=1,sync,no_subtree_check,insecure,all_squash,anonuid=993,anongid=993) 100.64.0.0/10(rw,fsid=1,sync,no_subtree_check,insecure,all_squash,anonuid=993,anongid=993)
+        '';
+      };
+
       systemd = {
         services = {
+          nfs-server = {
+            after = [ "zfs-mount.service" ];
+            wants = [ "zfs-mount.service" ];
+          };
+
           media-stack = {
             description = "Media stack Docker Compose services";
             after = [
