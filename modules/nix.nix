@@ -1,10 +1,13 @@
-_:
+{ inputs, ... }:
 let
   sharedNix = {
-    nix.settings.experimental-features = [
-      "nix-command"
-      "flakes"
-    ];
+    nix = {
+      registry.dotfiles.flake = inputs.self;
+      settings.experimental-features = [
+        "nix-command"
+        "flakes"
+      ];
+    };
     nixpkgs.config.allowUnfree = true;
   };
 in

@@ -49,6 +49,10 @@
       url = "github:FelixKratz/homebrew-formulae";
       flake = false;
     };
+    nxnative-src = {
+      url = "github:seedds/nxnative";
+      flake = false;
+    };
   };
 
   outputs =

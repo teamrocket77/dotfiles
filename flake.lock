@@ -245,6 +245,22 @@
         "type": "github"
       }
     },
+    "nxnative-src": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1797394986,
+        "narHash": "sha256-pJMwb1kxS/2mZr8BauQiHQ4qoSEf04h3jkyBtO77We4=",
+        "owner": "seedds",
+        "repo": "nxnative",
+        "rev": "9a4d682b23f683c9d6a2090cff1f5b9a14653960",
+        "type": "github"
+      },
+      "original": {
+        "owner": "seedds",
+        "repo": "nxnative",
+        "type": "github"
+      }
+    },
     "root": {
       "inputs": {
         "aerospace": "aerospace",
@@ -259,6 +275,7 @@
         "nix-homebrew": "nix-homebrew",
         "nixpkgs": "nixpkgs",
         "nixpkgs-darwin": "nixpkgs-darwin",
+        "nxnative-src": "nxnative-src",
         "treefmt-nix": "treefmt-nix"
       }
     },
