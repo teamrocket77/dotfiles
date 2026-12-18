@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
-# macOS Siri shortcuts for pomodoro timers. Linked into start/, done/ and
-# cancel/; a failed shortcut shows its error in the tmux status line.
-# Both run only when WORK is set:
-#   Quit Slack   when a work timer starts
+# macOS Siri shortcuts for pomodoro timers. Linked into start/, pause/,
+# resume/, done/ and cancel/; a failed shortcut shows its error in the tmux
+# status line. Both run only when WORK is set:
+#   Quit Slack   when a work timer starts or resumes
 #   DNDOn/Off    on while a work timer runs, off for breaks, when a timer
-#                ends and when it is cancelled
+#                is paused, ends or is cancelled
 [ "$(uname -s)" = Darwin ] || exit 0
 
 run() {
@@ -23,6 +23,6 @@ work=${WORK-$(zsh -c 'printf %s "${WORK-}"' 2>/dev/null)}
 [ -n "$work" ] || exit 0
 
 case $POMO_EVENT:$POMO_KIND in
-	start:work) run DNDOn; run "Quit Slack" ;;
+	start:work | resume:work) run DNDOn; run "Quit Slack" ;;
 	*) run DNDOff ;;
 esac
