@@ -2,44 +2,20 @@
 #
 # While you type a matching command, a small token shows in Starship's right
 # prompt and disappears as soon as the command no longer matches:
-#   kubectl / k / helm … -> ⎈ [A] <cluster>   (cyan)   current kube cluster
+#   kubectl / k / helm … -> ⎈ <cluster>       (cyan)   current kube cluster
 #   python / pip …       -> [P] <version>      (yellow) active venv or .python-version
 #   aws …                -> [A] <profile>      (orange) $AWS_PROFILE
 #
-# The hook only exports PROMPT_CTX_KUBE / _PY / _AWS; the env_var modules in
-# ~/.config/starship.toml draw them. All lookups are cheap file/env reads
+# The hook only exports PROMPT_CTX_KUBE / _PY / _AWS; ~/.config/starship.toml
+# draws them. PROMPT_CTX_KUBE is just a flag: Starship's kubernetes module reads
+# the kubeconfig itself. The Python and AWS lookups are cheap file/env reads
 # refreshed once per prompt (precmd); nothing shells out to kubectl/uv/aws.
 #
 # Self-contained on purpose: this file is sourced by work-init.sh before
 # ~/.zshrc runs, so we autoload these here (idempotent).
 autoload -Uz add-zsh-hook add-zle-hook-widget
 
-# 1. Kube context — read ~/.kube/config directly instead of running kubectl.
-function _update_kube_cache() {
-  local kubeconfig="${KUBECONFIG:-$HOME/.kube/config}"
-  local ctx=""
-  if [[ -f "$kubeconfig" ]]; then
-    # Grab the current context line instantly
-    ctx=$(grep -m 1 '^current-context:' "$kubeconfig" 2>/dev/null | awk '{print $2}')
-  fi
-
-  if [[ -z "$ctx" ]]; then
-    _CACHED_KUBE_CTX=""
-    return
-  fi
-
-  # AWS EKS contexts are full ARNs, e.g.
-  #   arn:aws-us-gov:eks:us-gov-west-1:732461764173:cluster/dev-ml
-  # Show "[A] <cluster>" for those; otherwise use the raw context name.
-  if [[ "$ctx" == arn:aws* ]]; then
-    _CACHED_KUBE_CTX="[A] ${ctx##*cluster/}"
-  else
-    _CACHED_KUBE_CTX="$ctx"
-  fi
-}
-add-zsh-hook precmd _update_kube_cache
-
-# 1b. Same idea for Python: cheap file reads only, no subprocess.
+# 1. Python: cheap file reads only, no subprocess.
 function _update_python_cache() {
   # An active virtualenv wins — show its name.
   if [[ -n "$VIRTUAL_ENV" ]]; then
@@ -62,7 +38,7 @@ function _update_python_cache() {
 }
 add-zsh-hook precmd _update_python_cache
 
-# 1c. AWS profile — just the env var, no subprocess.
+# 1b. AWS profile — just the env var, no subprocess.
 function _update_aws_cache() {
   _CACHED_AWS_CTX="${AWS_PROFILE:-default}"
 }
@@ -80,7 +56,7 @@ function _prompt_context_set() {
 # 2. The typing hook — picks which tokens match the current line.
 function _prompt_context_on_type() {
   local kube="" py="" aws=""
-  [[ "$BUFFER" == (kubectl|k|helm)\ * ]] && kube="$_CACHED_KUBE_CTX"
+  [[ "$BUFFER" == (kubectl|k|helm)\ * ]] && kube=1
   [[ "$BUFFER" == (python|python3|pip|pip3|py|uv|poetry|pytest)\ * ]] && py="$_CACHED_PY_CTX"
   [[ "$BUFFER" == aws\ * ]] && aws="$_CACHED_AWS_CTX"
 

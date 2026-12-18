@@ -1,6 +1,6 @@
 "$schema" = 'https://starship.rs/config-schema.json'
 
-right_format = "${env_var.PROMPT_CTX_KUBE}${env_var.PROMPT_CTX_PY}${env_var.PROMPT_CTX_AWS}"
+right_format = "${kubernetes}${env_var.PROMPT_CTX_PY}${env_var.PROMPT_CTX_AWS}"
 
 format = """
 $username\
@@ -73,9 +73,15 @@ detect_files = []
 
 # Context tokens shown only while you type a matching command. The zle hook in
 # ~/.config/shell/rc/prompt-context.zsh exports these variables.
-[env_var.PROMPT_CTX_KUBE]
-format = "[⎈ $env_value]($style) "
+[kubernetes]
+disabled = false
+detect_env_vars = ["PROMPT_CTX_KUBE"]
+format = "[⎈ $context]($style) "
 style = "cyan"
+# EKS contexts are full ARNs; show just the cluster name.
+contexts = [
+	{ context_pattern = "arn:aws.*:cluster/(?P<cluster>.+)", context_alias = "$cluster" },
+]
 
 [env_var.PROMPT_CTX_PY]
 format = "[\\[P\\] $env_value]($style) "
