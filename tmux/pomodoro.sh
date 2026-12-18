@@ -8,6 +8,8 @@
 # from it without running anything. Every executable in pomodoro.d/<event>/
 # runs on that event (start, done, cancel) with POMO_EVENT, POMO_KIND (work or
 # break) and POMO_MINUTES set, so platform-specific hooks guard themselves.
+# Hooks run one after another in name order (10-… before 20-…), so a hook
+# that waits, like a notification with buttons, belongs last.
 set -euo pipefail
 
 export PATH="/opt/homebrew/bin:/usr/local/bin:$PATH"
@@ -19,10 +21,13 @@ opt() { tmux show -gqv "$1"; }
 
 run_hooks() {
 	local event=$1 hook
-	for hook in "$hooks_dir/$event"/*; do
-		[ -x "$hook" ] || continue
-		POMO_EVENT=$event POMO_KIND=$kind POMO_MINUTES=$minutes "$hook" </dev/null >/dev/null 2>&1 &
-	done
+	# In the background as a whole, so the timer never waits on a hook.
+	(
+		for hook in "$hooks_dir/$event"/*; do
+			[ -x "$hook" ] || continue
+			POMO_EVENT=$event POMO_KIND=$kind POMO_MINUTES=$minutes "$hook" </dev/null >/dev/null 2>&1 || true
+		done
+	) &
 }
 
 start() {
