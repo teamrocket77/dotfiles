@@ -15,6 +15,10 @@
       "src": "https://github.com/folke/flash.nvim",
       "version": "'ec0bf2842189f65f60fd40bf3557cac1029cc932'"
     },
+    "kitty-scrollback.nvim": {
+      "rev": "5a163bfeb789c1a2bfa143b0e78b02caa233bc43",
+      "src": "https://github.com/mikesmithgh/kitty-scrollback.nvim"
+    },
     "lazydev.nvim": {
       "rev": "01bc2aacd51cf9021eb19d048e70ce3dd09f7f93",
       "src": "https://github.com/folke/lazydev.nvim",
@@ -43,6 +47,14 @@
       "rev": "1345d191bb3da9c7b0e977f4387c5761f9bff68d",
       "src": "https://github.com/nvim-mini/mini.nvim",
       "version": "'stable'"
+    },
+    "noice.nvim": {
+      "rev": "cf758e9df66451889aab56613a21b8673f045ec2",
+      "src": "https://github.com/folke/noice.nvim"
+    },
+    "nui.nvim": {
+      "rev": "de740991c12411b663994b2860f1a4fd0937c130",
+      "src": "https://github.com/MunifTanjim/nui.nvim"
     },
     "nvim-dap": {
       "rev": "6a5bba0ddea5d419a783e170c20988046376090d",
