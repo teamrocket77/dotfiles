@@ -19,6 +19,13 @@ elif [[ -f "$HOME/.config/dotfiles/flake.nix" ]]; then
     export NH_OS_FLAKE="$HOME/.config/dotfiles"
 fi
 
+# Raise the open-file limit: macOS defaults the soft limit to 256, and a tmux
+# server (which inherits it from the shell that starts it) with many panes and
+# agents runs out. Only raise it, never lower one that's already higher.
+_nofile=$(ulimit -n)
+[[ $_nofile != unlimited ]] && (( _nofile < 10240 )) && ulimit -n 10240 2>/dev/null
+unset _nofile
+
 # 2. Source personal overrides early
 [[ -f ~/personal.sh ]] && source ~/personal.sh
 
