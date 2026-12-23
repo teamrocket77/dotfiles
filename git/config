@@ -8,6 +8,10 @@
 [diff]
 	tool = vimdiff
 	algorithm = histogram
+[merge]
+	conflictStyle = zdiff3
+[rerere]
+	enabled = true
 [alias]
 	a = add
 	au = add -u
