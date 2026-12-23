@@ -1,5 +1,8 @@
 "$schema" = 'https://starship.rs/config-schema.json'
 
+# Default is 500 ms; git status in large repos/worktrees can exceed it.
+command_timeout = 2000
+
 right_format = "${kubernetes}${env_var.PROMPT_CTX_PY}${env_var.PROMPT_CTX_AWS}"
 
 format = """
