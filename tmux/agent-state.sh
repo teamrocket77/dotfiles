@@ -6,7 +6,7 @@
 #   hook: a Claude Code hook, for every event in ~/.claude/settings.json that runs it.
 #         Reads the event JSON on stdin.
 #   scan: run by status-right on every status-interval. Reads the screens of agents
-#         whose hooks can't report this (Antigravity, Codex, Gemini, Kimi, Grok), corrects
+#         whose hooks can't report this (Antigravity, Codex, Ember, Gemini, Kimi, Grok), corrects
 #         Claude where no hook fires (Esc ends a turn without Stop; an approved tool runs
 #         with no event until it finishes), and clears panes whose agent has exited.
 # Screen patterns follow tmux-ccm (github.com/yohasebe/tmux-ccm), which measured them.
@@ -88,6 +88,16 @@ agy_state() {
   fi
 }
 
+ember_state() {
+  # Ember has no shell hooks. An approval ("Enter confirm · …") or a question
+  # ("Enter answer · …") puts its key hint in the footer at the bottom of the screen.
+  if tail_has 4 '^[[:space:]]*enter (confirm|answer) '; then new="wait"
+  # The working line: "⣟ running 1 tool... (2m 49s)", a braille spinner above the composer.
+  elif tail_has 12 '^[⠀-⣿] .*\(([0-9]+h )?([0-9]+m )?[0-9]+s\)'; then new=busy
+  else new=idle
+  fi
+}
+
 # Gemini, Kimi and Grok: no measured screen to read a wait from, only a running turn.
 other_state() {
   if tail_has 8 'esc to (cancel|interrupt)'; then new=busy; else new=idle; fi
@@ -98,7 +108,7 @@ scan() {
   shopt -s nocasematch
   while read -r pane cmd state; do
     case $cmd in
-      claude | codex | agy | gemini | kimi | kimi-code | grok | grok-*) ;;
+      claude | codex | agy | ember | gemini | kimi | kimi-code | grok | grok-*) ;;
       *) [[ -n $state ]] && set_state "$pane" ""; continue ;;
     esac
     # A Claude turn always starts with a hook, so only a running or waiting Claude needs
@@ -115,6 +125,7 @@ scan() {
       claude) claude_state ;;
       codex) codex_state ;;
       agy) agy_state ;;
+      ember) ember_state ;;
       *) other_state ;;
     esac
     [[ -n $new && $new != "$state" ]] && set_state "$pane" "$new"
