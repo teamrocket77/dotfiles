@@ -75,6 +75,53 @@ ssh -t drif@192.168.0.194 'sudo ~/dedup-media.sh --all --fix-perms --apply'
 sudo ./dedup-media.sh --all --fix-perms --apply
 ```
 
+## Sonarr & Radarr API Imports (`arr-import`)
+
+`arr-import.py` (exposed on NixOS as `arr-import` via [nixos-media-host.nix](../../modules/features/nixos-media-host.nix)) audits download clients/remote path mappings, runs safe `ManualImport` on completed/import-blocked queue items, repairs stale paths for tracked items with missing files, and imports unmapped library folders in `/kyogre/shows` and `/kyogre/movies`.
+
+It is **dry-run by default** (pass `--apply` to execute changes) and skips ambiguous matches, duplicates, multi-movie collection packs, and 3D/H-SBS releases unless opted in:
+
+```sh
+# Dry-run everything (queue + unmapped folders + download clients/mappings)
+arr-import
+
+# Apply safe imports and stale-path fixes
+arr-import --apply
+
+# Targeted runs
+arr-import --queue --apply
+arr-import --unmapped --radarr-only --apply
+arr-import --clients --clean-mappings --apply
+
+# Stop & tag dead 0-seed metaDL/stalledDL torrents (>= 60m active & idle) in qBittorrent
+# and blocklist + trigger a new search in Sonarr/Radarr without deleting torrent data
+# (tag any torrent with `keep` in qBittorrent to exempt it):
+arr-import --prune-stalled
+arr-import --prune-stalled --stalled-minutes 60 --apply
+```
+
+`arr-stalled-prune.timer` in [nixos-media-host.nix](../../modules/features/nixos-media-host.nix) also runs `arr-import --prune-stalled --stalled-minutes 60 --apply` automatically every 30 minutes (`journalctl -u arr-stalled-prune -n 30`).
+
+## Reproducible qBittorrent Configuration (`qb-configure`)
+
+Declarative qBittorrent preferences (ZFS/SSD tuning, VPN `tun0` binding, `.!qB` + `/downloads/incomplete`, trap-extension blocking, unlimited active downloads, and safe pause-only seeding limits) and standard `*arr` categories live in [qbittorrent-prefs.json](qbittorrent-prefs.json) with zero secrets.
+
+Use `qb-configure` (or `qb-configure.py`) to diff or converge any existing or fresh qBittorrent client:
+
+```sh
+# Dry-run diff against live qBittorrent
+qb-configure
+
+# Apply declarative preferences and categories
+qb-configure --apply
+
+# Bootstrap a brand-new client (override URL/credentials)
+qb-configure --qb-url http://127.0.0.1:8081 --qb-user admin --qb-pass '<pass>' --apply
+
+# Snapshot current client settings back to JSON
+qb-configure --export
+```
+
 ## ROMarr, Safety Scanning & NFS
 
 ROMarr is exposed at `http://romarr.local` (port `6868`), stores state in `./config/romarr`, and manages your game library at `/kyogre/roms` (sharing `/kyogre:/kyogre` for ZFS hardlinks).

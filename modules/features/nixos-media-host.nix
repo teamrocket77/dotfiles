@@ -24,6 +24,23 @@ _: {
         };
       };
 
+      environment.systemPackages = [
+        (pkgs.writeShellApplication {
+          name = "arr-import";
+          runtimeInputs = [ pkgs.python3 ];
+          text = ''
+            exec python3 ${../../docker/media-stack/arr-import.py} "$@"
+          '';
+        })
+        (pkgs.writeShellApplication {
+          name = "qb-configure";
+          runtimeInputs = [ pkgs.python3 ];
+          text = ''
+            exec python3 ${../../docker/media-stack/qb-configure.py} --prefs-file ${../../docker/media-stack/qbittorrent-prefs.json} "$@"
+          '';
+        })
+      ];
+
       services.nfs.server = {
         enable = true;
         mountdPort = 20048;
@@ -105,15 +122,42 @@ _: {
               ExecStart = "${pkgs.python3}/bin/python3 ${../../docker/media-stack/rom-scanner.py}";
             };
           };
+
+          arr-stalled-prune = {
+            description = "Stop & tag dead stalled torrents in qBittorrent and blocklist/re-search in Sonarr/Radarr";
+            after = [
+              "docker.service"
+              "media-stack.service"
+            ];
+            wants = [
+              "docker.service"
+            ];
+            serviceConfig = {
+              Type = "oneshot";
+              ExecStart = "${pkgs.python3}/bin/python3 ${../../docker/media-stack/arr-import.py} --prune-stalled --stalled-minutes 60 --apply";
+            };
+          };
         };
 
-        timers.rom-scanner = {
-          description = "Periodic ClamAV + VirusTotal scan of /kyogre/roms";
-          wantedBy = [ "timers.target" ];
-          timerConfig = {
-            OnBootSec = "5m";
-            OnUnitActiveSec = "30m";
-            Persistent = true;
+        timers = {
+          rom-scanner = {
+            description = "Periodic ClamAV + VirusTotal scan of /kyogre/roms";
+            wantedBy = [ "timers.target" ];
+            timerConfig = {
+              OnBootSec = "5m";
+              OnUnitActiveSec = "30m";
+              Persistent = true;
+            };
+          };
+
+          arr-stalled-prune = {
+            description = "Periodic stalled torrent stop/tag + Sonarr/Radarr blocklist & re-search";
+            wantedBy = [ "timers.target" ];
+            timerConfig = {
+              OnBootSec = "10m";
+              OnUnitActiveSec = "30m";
+              Persistent = true;
+            };
           };
         };
       };
