@@ -112,6 +112,12 @@ in
           enable = true;
           nssmdns4 = true;
           openFirewall = true;
+          # Restrict mDNS to physical LAN NICs so Docker veth/bridge churn
+          # cannot stall avahi-publish probes or advertise container link-local IPs.
+          allowInterfaces = [
+            "enp0s20f0u1"
+            "enp4s0"
+          ];
           publish = {
             enable = true;
             addresses = true;
@@ -158,6 +164,7 @@ in
             "avahi-daemon.service"
             "network-online.target"
           ];
+          partOf = [ "avahi-daemon.service" ];
           wantedBy = [ "multi-user.target" ];
           serviceConfig = {
             Restart = "on-failure";
