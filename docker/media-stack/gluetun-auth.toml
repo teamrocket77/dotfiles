@@ -1,0 +1,11 @@
+# Read-only Gluetun HTTP control server routes for private Docker-network
+# integrations (e.g. Homarr VPN widget). Port 8000 is not published to the host.
+[[roles]]
+name = "homarr-readonly"
+routes = [
+  "GET /v1/publicip/ip",
+  "GET /v1/vpn/status",
+  "GET /v1/openvpn/status",
+  "GET /v1/portforward",
+]
+auth = "none"

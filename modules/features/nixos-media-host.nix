@@ -90,6 +90,8 @@ _: {
               mkdir -p "$stack_dir/config/recyclarr"
               install -d -m 0755 -o 993 -g 993 "$stack_dir/config/romarr"
               install -d -m 0775 -o 993 -g 993 /kyogre/roms
+              install -d -m 0755 -o drif -g users /home/drif/code/torrenting/wg-bitorrent/gluetun/auth
+              install -m 0644 -o drif -g users ${../../docker/media-stack/gluetun-auth.toml} /home/drif/code/torrenting/wg-bitorrent/gluetun/auth/config.toml
               install -m 0644 -o drif -g users ${../../docker/media-stack/docker-compose.yml} "$stack_dir/docker-compose.yml"
               install -m 0644 -o drif -g users ${../../docker/media-stack/recyclarr.yml} "$stack_dir/recyclarr.yml"
 
