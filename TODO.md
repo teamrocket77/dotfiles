@@ -20,10 +20,11 @@
 - [ ] Enable OTel export from Antigravity CLI/SDK if desired, and instrument custom scripts (`docker/media-stack/rom-scanner.py`, `media-stack`).
 
 ## Tailscale Shared-Node Lockdown & Loopback Hardening (after Docker merge + OTel)
-- [ ] Bind internal Docker container ports (`homarr` `:7575`, `dozzle` `:8082`, `*arr`, Grafana, future `immich` `:2283`) to `127.0.0.1` instead of `0.0.0.0` so Docker iptables cannot bypass the NixOS firewall, routing all access through Caddy / `tailscale serve`.
-- [ ] Restrict `tailscale0` access (via Tailscale ACLs + NixOS firewall / Caddy IP allowlist) so shared external Tailscale nodes (e.g. `sand-01` `100.112.40.44`) can only reach explicitly approved port(s) and cannot access Homarr, Dozzle, `*arr`, NFS, or future Immich photos.
-- [ ] Narrow `/kyogre/roms` NFS export in `modules/features/nixos-media-host.nix` from `100.64.0.0/10` to owned Tailscale device IPs (unless shared intentionally).
+- [x] Bind internal Docker container ports (`homarr` `:7575`, `dozzle` `:8082`, `*arr`, Jellyfin, qBittorrent, Grafana, OTel collector) to `127.0.0.1` instead of `0.0.0.0` so Docker iptables cannot bypass the NixOS firewall, routing all access through Caddy / `tailscale serve`.
+- [x] Restrict `tailscale0` inbound access at the NixOS firewall (`nixos-ts-in` allowlist for owned Tailscale devices `darth-cradler` and `vice`) so shared external Tailscale nodes (`sand-01` `100.112.40.44`) are dropped by default on all ports.
+- [x] Narrow `/kyogre/roms` NFS export in `modules/features/nixos-media-host.nix` from `100.64.0.0/10` to owned Tailscale device IPs (`100.126.192.67/32`).
 - [x] Remove unused Gluetun proxy port publishes (`8888`, `8388`) from `0.0.0.0` during the Docker Compose merge.
+- [ ] Optional: Mirror the `nixos` node lockdown in the Tailscale Admin Console UI (ACLs / Share settings).
 
 ## Photos, Backups & Homelab Nice-to-Haves
 - [ ] Set up automated encrypted off-box backups (`services.restic` to Backblaze B2 / Cloudflare R2) for `*arr`, Jellyfin, Seerr, qBittorrent configs/DBs (and future Immich photos, since `kyogre` is a 2-disk stripe with no redundancy).

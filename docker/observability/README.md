@@ -12,14 +12,14 @@ Deployed to `/home/drif/code/services/observability` on `nixos` by `modules/feat
 ## First-Time Login & Dashboards
 
 1. Open `http://grafana.local` (default initial credentials: `admin` / `admin` — Grafana will prompt you to set a password on first login).
-2. Import community dashboards via **Dashboards -> New -> Import**:
+2. Dashboards:
    - **Node Exporter Full:** `1860`
-   - **ZFS Exporter:** `15361`
-   - **SMARTctl Exporter:** `20204`
+   - **ZFS & SMART Storage Health:** custom `nixos-zfs-smart` (for `zfs_exporter` v2 + `smartctl_exporter`)
+   - **Caddy & Docker Logs (Loki):** custom `nixos-logs`
 
 ## Sending Custom OTLP Telemetry
 
-Point any OTel-instrumented app or CLI on the host at:
+All ports (`3000`, `4317`, `4318`) are bound to `127.0.0.1` on the host. Point any OTel-instrumented app or CLI on `nixos` at:
 
 - gRPC: `http://127.0.0.1:4317`
 - HTTP: `http://127.0.0.1:4318`

@@ -4,9 +4,11 @@ Deployed to `/home/drif/code/services/homarr` on `nixos` by `modules/features/ni
 
 ## URLs
 
-- **Homarr Dashboard:** `http://nixos.local`, `http://home.local`, `http://homarr.local` (port `7575`)
-- **Dozzle Live Logs:** `http://logs.local` (port `8082`)
-- **Jellyfin Path (preserved):** `http://nixos.local/jellyfin` (and `http://jellyfin.local`)
+- **Homarr Dashboard:** `http://nixos.local`, `http://home.local`, `http://homarr.local` (and `http://nixos.tail4177bc.ts.net` from owned Tailscale devices)
+- **Dozzle Live Logs:** `http://logs.local`
+- **Jellyfin Path (preserved):** `http://nixos.local/jellyfin`, `http://jellyfin.local`, and `http://nixos.tail4177bc.ts.net/jellyfin`
+
+All container ports (`7575`, `8082`) are bound to `127.0.0.1` and routed through Caddy so Docker iptables rules cannot bypass the NixOS firewall.
 
 ## Encryption Key & Persistence
 
@@ -15,15 +17,19 @@ Deployed to `/home/drif/code/services/homarr` on `nixos` by `modules/features/ni
 
 ## Adding Integrations in Homarr
 
-1. Open `http://homarr.local` (or `http://nixos.local`) to complete the initial admin account setup.
-2. When adding `*arr`, Jellyfin, qBittorrent, Seerr, or Bazarr integrations, use `http://192.168.0.194:<port>` rather than `http://host.docker.internal:<port>` (ASP.NET Core `*arr` services and Bazarr reject `Host: host.docker.internal` with HTTP 400):
-   - Jellyfin: `http://192.168.0.194:8096`
-   - Seerr: `http://192.168.0.194:5055`
-   - qBittorrent: `http://192.168.0.194:8081`
-   - Sonarr: `http://192.168.0.194:8989`
-   - Radarr: `http://192.168.0.194:7878`
-   - Lidarr: `http://192.168.0.194:8686`
-   - Prowlarr: `http://192.168.0.194:9696`
-   - Bazarr: `http://192.168.0.194:6767`
-   - Grafana: `http://192.168.0.194:3000`
-3. Docker integration works out of the box via the read-only `/var/run/docker.sock` mount.
+`homarr` joins both `media-stack_media` and `observability_observability` Docker networks, so integrations talk directly over private container DNS (zero host port exposure and no `Host: host.docker.internal` HTTP 400 issues):
+
+- Jellyfin: `http://jellyfin:8096`
+- Seerr: `http://seerr:5055`
+- qBittorrent: `http://gluetun:8081`
+- Sonarr: `http://sonarr:8989`
+- Radarr: `http://radarr:7878`
+- Lidarr: `http://lidarr:8686`
+- Prowlarr: `http://prowlarr:9696`
+- Bazarr: `http://bazarr:6767`
+- Grafana: `http://grafana:3000`
+- Docker: works out of the box via `/var/run/docker.sock:ro`
+
+## REST API Automation
+
+Homarr exposes an OpenAPI REST API at `/api/openapi` (`/api/apps`, `/api/boards`, `/api/boards/items`, `/api/boards/{id}/content`, `/api/integrations/*`). After completing the initial `/init` onboarding screen, generate an API key under **Manage -> Tools -> API** and pass it in the `ApiKey: <token>` header.

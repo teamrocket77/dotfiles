@@ -44,8 +44,10 @@ _: {
       services.nfs.server = {
         enable = true;
         mountdPort = 20048;
+        # Restrict NFS to LAN and owned Tailscale devices (vice: 100.126.192.67)
+        # so shared external Tailscale nodes cannot mount /kyogre/roms.
         exports = ''
-          /kyogre/roms 192.168.0.0/16(rw,fsid=1,sync,no_subtree_check,insecure,all_squash,anonuid=993,anongid=993) 100.64.0.0/10(rw,fsid=1,sync,no_subtree_check,insecure,all_squash,anonuid=993,anongid=993)
+          /kyogre/roms 192.168.0.0/16(rw,fsid=1,sync,no_subtree_check,insecure,all_squash,anonuid=993,anongid=993) 100.126.192.67/32(rw,fsid=1,sync,no_subtree_check,insecure,all_squash,anonuid=993,anongid=993)
         '';
       };
 

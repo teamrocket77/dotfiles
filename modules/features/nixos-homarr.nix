@@ -8,10 +8,13 @@ _: {
           "docker.service"
           "network-online.target"
           "media-stack.service"
+          "observability.service"
         ];
         wants = [
           "docker.service"
           "network-online.target"
+          "media-stack.service"
+          "observability.service"
         ];
         wantedBy = [ "multi-user.target" ];
         path = [

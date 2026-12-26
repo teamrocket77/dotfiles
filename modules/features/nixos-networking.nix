@@ -19,6 +19,26 @@ let
     logs = 8082;
     grafana = 3000;
   };
+  # Owned Tailscale devices allowed to initiate connections to nixos over tailscale0.
+  # External shared peers (e.g. sand-01 / 100.112.40.44) are dropped at the host
+  # firewall by default while outbound traffic from nixos remains unaffected.
+  allowedTailscaleIPv4 = [
+    "100.122.206.115/32" # darth-cradler (iOS)
+    "100.126.192.67/32" # vice (macOS)
+  ];
+  allowedTailscaleIPv6 = [
+    "fd7a:115c:a1e0::6c31:ce74/128" # darth-cradler (iOS)
+    "fd7a:115c:a1e0::e531:c044/128" # vice (macOS)
+  ];
+
+  nixosHomeCaddyConfig = ''
+    handle /jellyfin* {
+      reverse_proxy http://127.0.0.1:8096
+    }
+    handle {
+      reverse_proxy http://127.0.0.1:7575
+    }
+  '';
 in
 {
   flake.modules.nixos.networking =
@@ -29,35 +49,55 @@ in
         nat.enable = true;
         wireguard.enable = false;
         firewall = {
-          allowedTCPPorts = lib.unique (
-            [
-              53
-              80
-              111
-              2049
-              8050
-              8080
-              20048
-              tailScalePort
-            ]
-            ++ lib.attrValues localServices
-          );
+          # All localServices backends are bound to 127.0.0.1 and served via Caddy (:80).
+          allowedTCPPorts = [
+            53
+            80
+            111
+            2049
+            8050
+            8080
+            20048
+            tailScalePort
+          ];
           allowedUDPPorts = [
             53
             80
             111
             2049
-            5055
             6881
             8050
-            8081
-            8096
-            9117
             20048
             tailScalePort
             51280
           ];
           checkReversePath = false;
+          extraCommands = ''
+            iptables -N nixos-ts-in 2>/dev/null || iptables -F nixos-ts-in
+            ${lib.concatMapStringsSep "\n" (
+              ip: "iptables -A nixos-ts-in -s ${ip} -j RETURN"
+            ) allowedTailscaleIPv4}
+            iptables -A nixos-ts-in -j DROP
+            iptables -D nixos-fw -i tailscale0 -m conntrack --ctstate NEW -j nixos-ts-in 2>/dev/null || true
+            iptables -I nixos-fw 1 -i tailscale0 -m conntrack --ctstate NEW -j nixos-ts-in
+
+            ip6tables -N nixos-ts-in 2>/dev/null || ip6tables -F nixos-ts-in
+            ${lib.concatMapStringsSep "\n" (
+              ip: "ip6tables -A nixos-ts-in -s ${ip} -j RETURN"
+            ) allowedTailscaleIPv6}
+            ip6tables -A nixos-ts-in -j DROP
+            ip6tables -D nixos-fw -i tailscale0 -m conntrack --ctstate NEW -j nixos-ts-in 2>/dev/null || true
+            ip6tables -I nixos-fw 1 -i tailscale0 -m conntrack --ctstate NEW -j nixos-ts-in
+          '';
+          extraStopCommands = ''
+            iptables -D nixos-fw -i tailscale0 -m conntrack --ctstate NEW -j nixos-ts-in 2>/dev/null || true
+            iptables -F nixos-ts-in 2>/dev/null || true
+            iptables -X nixos-ts-in 2>/dev/null || true
+
+            ip6tables -D nixos-fw -i tailscale0 -m conntrack --ctstate NEW -j nixos-ts-in 2>/dev/null || true
+            ip6tables -F nixos-ts-in 2>/dev/null || true
+            ip6tables -X nixos-ts-in 2>/dev/null || true
+          '';
         };
       };
 
@@ -97,14 +137,10 @@ in
             ) localServices)
             // {
               "http://nixos.local" = {
-                extraConfig = ''
-                  handle /jellyfin* {
-                    reverse_proxy http://127.0.0.1:8096
-                  }
-                  handle {
-                    reverse_proxy http://127.0.0.1:7575
-                  }
-                '';
+                extraConfig = nixosHomeCaddyConfig;
+              };
+              "http://nixos.tail4177bc.ts.net" = {
+                extraConfig = nixosHomeCaddyConfig;
               };
             };
         };
