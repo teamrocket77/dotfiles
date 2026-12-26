@@ -246,16 +246,35 @@ def ensure_arr_tag(arr: ArrClient, label: str, apply: bool) -> int | None:
     return int(created["id"])
 
 
-def matches_tag_rule(item: dict[str, Any], rule: dict[str, Any]) -> bool:
+def matches_tag_rule(
+    item: dict[str, Any],
+    rule: dict[str, Any],
+    sonarr_anime_tvdb_ids: set[str] | None = None,
+) -> bool:
     existing_tags = {str(t).lower() for t in (item.get("Tags") or [])}
     exclude_tag = str(rule.get("exclude_tag") or "").strip().lower()
     if exclude_tag and exclude_tag in existing_tags:
+        return False
+
+    rule_types = {str(t) for t in (rule.get("types") or [])}
+    if rule_types and str(item.get("Type") or "") not in rule_types:
         return False
 
     rating = str(item.get("OfficialRating") or "").upper().strip()
     blocked = {str(r).upper() for r in (rule.get("blocked_ratings") or [])}
     if rating and rating in blocked:
         return False
+
+    # Optional Sonarr seriesType match (e.g. seriesType == "anime")
+    rule_series_types = {str(st).lower() for st in (rule.get("sonarr_series_types") or [])}
+    if (
+        "anime" in rule_series_types
+        and item.get("Type") == "Series"
+        and sonarr_anime_tvdb_ids
+    ):
+        tvdb_id = str((item.get("ProviderIds") or {}).get("Tvdb") or "")
+        if tvdb_id and tvdb_id in sonarr_anime_tvdb_ids:
+            return True
 
     always_ratings = {str(r).upper() for r in (rule.get("always_ratings") or [])}
     if rating and rating in always_ratings:
@@ -268,6 +287,10 @@ def matches_tag_rule(item: dict[str, Any], rule: dict[str, Any]) -> bool:
     if rating and rating in gr_ratings and (not gr_genres or bool(genres & gr_genres)):
         return True
 
+    req_genres = {str(g) for g in (rule.get("require_any_genre") or [])}
+    if req_genres and not (genres & req_genres):
+        return False
+
     studios = " | ".join(str(s.get("Name") or "") for s in (item.get("Studios") or [])).lower()
     rule_studios = [str(s).lower() for s in (rule.get("studios") or []) if str(s).strip()]
     studio_hit = bool(rule_studios) and any(tok in studios for tok in rule_studios)
@@ -277,7 +300,7 @@ def matches_tag_rule(item: dict[str, Any], rule: dict[str, Any]) -> bool:
     allowed = {str(r).upper() for r in (rule.get("allowed_ratings") or [])}
     if rating:
         return not allowed or rating in allowed
-    return bool(genres & {"Animation", "Family"})
+    return True if req_genres else bool(genres & {"Animation", "Family"})
 
 
 def sync_jellyfin_tags(
@@ -495,13 +518,18 @@ def sync_jellyfin_tags(
     # Stage C: Declarative studio/rating/genre rules -> Jellyfin item Tags
     rule_tagged = 0
     rule_already = 0
+    sonarr_anime_tvdb_ids = {
+        str(s.get("tvdbId"))
+        for s in series_by_id.values()
+        if str(s.get("seriesType") or "").lower() == "anime" and s.get("tvdbId")
+    }
     if tag_rules:
         for tag_lbl, rule in tag_rules.items():
             tag_l = tag_lbl.strip().lower()
             if not tag_l:
                 continue
             for jf_it in jf_items:
-                if not matches_tag_rule(jf_it, rule):
+                if not matches_tag_rule(jf_it, rule, sonarr_anime_tvdb_ids):
                     continue
                 if any(t.lower() == tag_l for t in (jf_it.get("Tags") or [])):
                     rule_already += 1

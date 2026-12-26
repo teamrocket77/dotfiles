@@ -59,5 +59,103 @@
       "NOT RATED"
     ],
     "exclude_tag": "no-kids"
+  },
+  "toddler": {
+    "always_ratings": [
+      "TV-Y"
+    ],
+    "genre_ratings": {
+      "ratings": [
+        "G"
+      ],
+      "require_any_genre": [
+        "Animation",
+        "Family"
+      ]
+    },
+    "blocked_ratings": [
+      "PG",
+      "PG-13",
+      "R",
+      "NC-17",
+      "TV-PG",
+      "TV-14",
+      "TV-MA"
+    ],
+    "exclude_tag": "no-toddler"
+  },
+  "anime": {
+    "require_any_genre": [
+      "Animation",
+      "Anime"
+    ],
+    "studios": [
+      "studio ghibli",
+      "mappa",
+      "madhouse",
+      "bones",
+      "wit studio",
+      "ufotable",
+      "sunrise",
+      "toei animation",
+      "kyoto animation",
+      "trigger",
+      "production i.g",
+      "gainax",
+      "a-1 pictures",
+      "cloverworks",
+      "pierrot",
+      "tms entertainment",
+      "science saru",
+      "comix wave",
+      "shaft",
+      "david production",
+      "j.c.staff",
+      "olm",
+      "nippon animation",
+      "manglobe",
+      "kinema citrus",
+      "white fox",
+      "studio deen",
+      "tv tokyo",
+      "fuji tv",
+      "mbs",
+      "tokyo mx",
+      "at-x"
+    ],
+    "sonarr_series_types": [
+      "anime"
+    ],
+    "exclude_tag": "no-anime"
+  },
+  "family-night": {
+    "types": [
+      "Movie"
+    ],
+    "genre_ratings": {
+      "ratings": [
+        "G",
+        "PG"
+      ],
+      "require_any_genre": [
+        "Family"
+      ]
+    },
+    "blocked_ratings": [
+      "PG-13",
+      "R",
+      "NC-17",
+      "TV-14",
+      "TV-MA"
+    ],
+    "exclude_tag": "no-family-night"
+  },
+  "mature": {
+    "always_ratings": [
+      "R",
+      "NC-17",
+      "TV-MA"
+    ],
+    "exclude_tag": "no-mature"
   }
 }

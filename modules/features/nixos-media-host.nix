@@ -149,7 +149,7 @@ _: {
             ];
             serviceConfig = {
               Type = "oneshot";
-              ExecStart = "${pkgs.python3}/bin/python3 ${../../docker/media-stack/arr-import.py} --sync-jellyfin-tags --sync-tags kids --tag-rules-file ${../../docker/media-stack/jellyfin-tag-rules.json} --apply";
+              ExecStart = "${pkgs.python3}/bin/python3 ${../../docker/media-stack/arr-import.py} --sync-jellyfin-tags --sync-tags kids,toddler,anime,family-night,mature --tag-rules-file ${../../docker/media-stack/jellyfin-tag-rules.json} --apply";
             };
           };
         };
