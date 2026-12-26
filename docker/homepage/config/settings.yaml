@@ -1,0 +1,21 @@
+title: NixOS Homelab
+theme: dark
+color: slate
+headerStyle: clean
+statusStyle: dot
+showStats: true
+hideVersion: false
+
+layout:
+  Media:
+    style: row
+    columns: 3
+  Automation:
+    style: row
+    columns: 4
+  Downloads & Indexers:
+    style: row
+    columns: 3
+  System & Tools:
+    style: row
+    columns: 4

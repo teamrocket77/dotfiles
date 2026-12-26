@@ -14,6 +14,8 @@ let
     lounge = 9000;
     bazarr = 6767;
     romarr = 6868;
+    home = 3001;
+    logs = 8082;
   };
 in
 {
@@ -94,7 +96,12 @@ in
             // {
               "http://nixos.local" = {
                 extraConfig = ''
-                  reverse_proxy /jellyfin* http://127.0.0.1:8096
+                  handle /jellyfin* {
+                    reverse_proxy http://127.0.0.1:8096
+                  }
+                  handle {
+                    reverse_proxy http://127.0.0.1:3001
+                  }
                 '';
               };
             };

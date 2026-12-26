@@ -1,0 +1,17 @@
+- resources:
+    cpu: true
+    memory: true
+    uptime: true
+    disk:
+      - /
+      - /kyogre
+
+- search:
+    provider: duckduckgo
+    target: _blank
+
+- datetime:
+    text_size: xl
+    format:
+      dateStyle: medium
+      timeStyle: short

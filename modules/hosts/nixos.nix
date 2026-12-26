@@ -129,6 +129,7 @@ in
         desktop
         networking
         media-host
+        homepage
         rex
         antigravity
         nh
