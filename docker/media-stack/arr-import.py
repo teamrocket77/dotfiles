@@ -156,6 +156,312 @@ class QBittorrentClient:
                 raise
 
 
+def read_jellyfin_api_key(config_dir: Path, override: str | None) -> str:
+    if override:
+        return override.strip()
+    seerr_path = config_dir / "seerr" / "settings.json"
+    if seerr_path.is_file():
+        data = json.loads(seerr_path.read_text(encoding="utf-8"))
+        key = str((data.get("jellyfin") or {}).get("apiKey") or "").strip()
+        if key:
+            return key
+    raise RuntimeError(
+        f"Cannot find Jellyfin apiKey in {seerr_path}; pass --jellyfin-api-key or set JELLYFIN_API_KEY"
+    )
+
+
+class JellyfinClient:
+    def __init__(self, base_url: str, api_key: str) -> None:
+        self.base_url = base_url.rstrip("/")
+        self.api_key = api_key
+        users = self.get("Users") or []
+        admin = next(
+            (u for u in users if (u.get("Policy") or {}).get("IsAdministrator")),
+            None,
+        )
+        if not admin:
+            raise RuntimeError("No Jellyfin administrator user found")
+        self.admin_id = str(admin["Id"])
+
+    def request(
+        self,
+        method: str,
+        path: str,
+        params: dict[str, Any] | None = None,
+        body: Any = None,
+        timeout: int = 30,
+    ) -> Any:
+        url = f"{self.base_url}/{path.lstrip('/')}"
+        if params:
+            url += "?" + urllib.parse.urlencode(params)
+        data = json.dumps(body).encode("utf-8") if body is not None else None
+        headers = {"X-Emby-Token": self.api_key}
+        if data is not None:
+            headers["Content-Type"] = "application/json"
+        req = urllib.request.Request(url, data=data, headers=headers, method=method)
+        try:
+            with urllib.request.urlopen(req, timeout=timeout) as resp:
+                raw = resp.read().decode("utf-8")
+                return json.loads(raw) if raw else None
+        except urllib.error.HTTPError as exc:
+            err_body = exc.read().decode("utf-8", errors="replace")
+            raise RuntimeError(f"jellyfin {method} {path} -> HTTP {exc.code}: {err_body}") from exc
+
+    def get(self, path: str, params: dict[str, Any] | None = None) -> Any:
+        return self.request("GET", path, params=params)
+
+    def post(self, path: str, body: Any = None) -> Any:
+        return self.request("POST", path, body=body)
+
+    def list_library_items(self) -> list[dict[str, Any]]:
+        resp = self.get(
+            f"Users/{self.admin_id}/Items",
+            {
+                "IncludeItemTypes": "Series,Movie",
+                "Recursive": "true",
+                "Fields": "ProviderIds,Tags,Path",
+            },
+        )
+        return list((resp or {}).get("Items") or [])
+
+    def add_tag(self, item_id: str, tag: str) -> None:
+        dto = self.get(f"Users/{self.admin_id}/Items/{item_id}")
+        tags = list(dto.get("Tags") or [])
+        if any(t.lower() == tag.lower() for t in tags):
+            return
+        tags.append(tag)
+        dto["Tags"] = tags
+        self.post(f"Items/{item_id}", body=dto)
+
+
+def ensure_arr_tag(arr: ArrClient, label: str, apply: bool) -> int | None:
+    tags = arr.get("tag") or []
+    for t in tags:
+        if str(t.get("label", "")).lower() == label.lower():
+            return int(t["id"])
+    if not apply:
+        return None
+    created = arr.post("tag", {"label": label.lower()})
+    return int(created["id"])
+
+
+def sync_jellyfin_tags(
+    jf: JellyfinClient,
+    arr_clients: list[ArrClient],
+    qb: QBittorrentClient | None,
+    sync_tags: list[str],
+    apply: bool,
+) -> None:
+    norm_sync = [t.strip().lower() for t in sync_tags if t.strip()]
+    print(f"\n[jellyfin] Tag sync (tags={norm_sync})")
+    if not norm_sync:
+        return
+
+    sonarr = next((c for c in arr_clients if c.name == "sonarr"), None)
+    radarr = next((c for c in arr_clients if c.name == "radarr"), None)
+
+    series_list = sonarr.get("series") if sonarr else []
+    movies_list = radarr.get("movie") if radarr else []
+    series_by_id = {int(s["id"]): s for s in series_list}
+    movies_by_id = {int(m["id"]): m for m in movies_list}
+
+    # Stage A: qBittorrent tag -> Sonarr / Radarr tag
+    if qb is not None:
+        torrents = qb.get("torrents/info") or []
+        tagged_torrents = [
+            (
+                t,
+                [
+                    tg.strip().lower()
+                    for tg in str(t.get("tags") or "").split(",")
+                    if tg.strip().lower() in norm_sync
+                ],
+            )
+            for t in torrents
+        ]
+        tagged_torrents = [(t, tgs) for t, tgs in tagged_torrents if tgs]
+        if tagged_torrents:
+            s_hash_map: dict[str, int] = {}
+            r_hash_map: dict[str, int] = {}
+            if sonarr:
+                for rec in (
+                    sonarr.get("queue", {"page": 1, "pageSize": 500, "includeUnknownSeriesItems": "true"})
+                    or {}
+                ).get("records", []):
+                    if rec.get("downloadId") and rec.get("seriesId"):
+                        s_hash_map[str(rec["downloadId"]).upper()] = int(rec["seriesId"])
+                for rec in (
+                    sonarr.get(
+                        "history",
+                        {"page": 1, "pageSize": 300, "sortKey": "date", "sortDirection": "descending"},
+                    )
+                    or {}
+                ).get("records", []):
+                    if rec.get("downloadId") and rec.get("seriesId"):
+                        s_hash_map.setdefault(str(rec["downloadId"]).upper(), int(rec["seriesId"]))
+            if radarr:
+                for rec in (
+                    radarr.get("queue", {"page": 1, "pageSize": 500, "includeUnknownMovieItems": "true"})
+                    or {}
+                ).get("records", []):
+                    if rec.get("downloadId") and rec.get("movieId"):
+                        r_hash_map[str(rec["downloadId"]).upper()] = int(rec["movieId"])
+                for rec in (
+                    radarr.get(
+                        "history",
+                        {"page": 1, "pageSize": 300, "sortKey": "date", "sortDirection": "descending"},
+                    )
+                    or {}
+                ).get("records", []):
+                    if rec.get("downloadId") and rec.get("movieId"):
+                        r_hash_map.setdefault(str(rec["downloadId"]).upper(), int(rec["movieId"]))
+
+            series_by_norm = {normalize_title(s["title"]): s for s in series_list}
+            movies_by_norm = {normalize_title(m["title"]): m for m in movies_list}
+
+            for t, matched_tags in tagged_torrents:
+                thash_u = str(t["hash"]).upper()
+                tname = str(t.get("name") or "")
+                tcat = str(t.get("category") or "").lower()
+                qtitle, _ = parse_folder_query(tname)
+                norm_q = normalize_title(qtitle) if qtitle else ""
+
+                sid = s_hash_map.get(thash_u)
+                if sid is None and sonarr and ("sonarr" in tcat or "tv" in tcat or not tcat):
+                    s_match = series_by_norm.get(norm_q)
+                    if s_match:
+                        sid = int(s_match["id"])
+
+                mid = r_hash_map.get(thash_u)
+                if mid is None and radarr and ("radarr" in tcat or "movie" in tcat or not tcat):
+                    m_match = movies_by_norm.get(norm_q)
+                    if m_match:
+                        mid = int(m_match["id"])
+
+                if sid is not None and sonarr and sid in series_by_id:
+                    s_obj = series_by_id[sid]
+                    for tag_lbl in matched_tags:
+                        tid = ensure_arr_tag(sonarr, tag_lbl, apply)
+                        if tid is not None and tid in (s_obj.get("tags") or []):
+                            continue
+                        if apply and tid is not None:
+                            full = sonarr.get(f"series/{sid}")
+                            full_tags = list(full.get("tags") or [])
+                            if tid not in full_tags:
+                                full_tags.append(tid)
+                                full["tags"] = full_tags
+                                updated = sonarr.put(f"series/{sid}", full)
+                                series_by_id[sid] = updated
+                            print(f"  [QB->SONARR] tagged [{sid}] {s_obj['title']} with {tag_lbl!r}")
+                        else:
+                            print(f"  [DRY-RUN QB->SONARR] would tag [{sid}] {s_obj['title']} with {tag_lbl!r}")
+                elif mid is not None and radarr and mid in movies_by_id:
+                    m_obj = movies_by_id[mid]
+                    for tag_lbl in matched_tags:
+                        tid = ensure_arr_tag(radarr, tag_lbl, apply)
+                        if tid is not None and tid in (m_obj.get("tags") or []):
+                            continue
+                        if apply and tid is not None:
+                            full = radarr.get(f"movie/{mid}")
+                            full_tags = list(full.get("tags") or [])
+                            if tid not in full_tags:
+                                full_tags.append(tid)
+                                full["tags"] = full_tags
+                                updated = radarr.put(f"movie/{mid}", full)
+                                movies_by_id[mid] = updated
+                            print(f"  [QB->RADARR] tagged [{mid}] {m_obj['title']} with {tag_lbl!r}")
+                        else:
+                            print(f"  [DRY-RUN QB->RADARR] would tag [{mid}] {m_obj['title']} with {tag_lbl!r}")
+                else:
+                    print(f"  [SKIP QB tag] unmatched torrent {tname!r} (tags={matched_tags})")
+
+    # Stage B: Sonarr / Radarr tag -> Jellyfin item Tags
+    jf_items = jf.list_library_items()
+    jf_series_by_tvdb: dict[str, dict[str, Any]] = {}
+    jf_series_by_tmdb: dict[str, dict[str, Any]] = {}
+    jf_movies_by_tmdb: dict[str, dict[str, Any]] = {}
+    jf_movies_by_imdb: dict[str, dict[str, Any]] = {}
+    for it in jf_items:
+        pids = it.get("ProviderIds") or {}
+        if it.get("Type") == "Series":
+            if pids.get("Tvdb"):
+                jf_series_by_tvdb[str(pids["Tvdb"])] = it
+            if pids.get("Tmdb"):
+                jf_series_by_tmdb[str(pids["Tmdb"])] = it
+        elif it.get("Type") == "Movie":
+            if pids.get("Tmdb"):
+                jf_movies_by_tmdb[str(pids["Tmdb"])] = it
+            if pids.get("Imdb"):
+                jf_movies_by_imdb[str(pids["Imdb"])] = it
+
+    synced = 0
+    already_synced = 0
+    not_in_jf = 0
+
+    if sonarr:
+        s_tag_map = {
+            str(t["label"]).lower(): int(t["id"]) for t in (sonarr.get("tag") or [])
+        }
+        for tag_lbl in norm_sync:
+            tid = s_tag_map.get(tag_lbl)
+            if tid is None:
+                continue
+            for s_obj in series_by_id.values():
+                if tid not in (s_obj.get("tags") or []):
+                    continue
+                jf_it = jf_series_by_tvdb.get(str(s_obj.get("tvdbId") or "")) or jf_series_by_tmdb.get(
+                    str(s_obj.get("tmdbId") or "")
+                )
+                if not jf_it:
+                    not_in_jf += 1
+                    print(f"  [PENDING] Sonarr [{s_obj['id']}] {s_obj['title']} (tag={tag_lbl!r}) not in Jellyfin yet")
+                    continue
+                if any(t.lower() == tag_lbl for t in (jf_it.get("Tags") or [])):
+                    already_synced += 1
+                    continue
+                if apply:
+                    jf.add_tag(str(jf_it["Id"]), tag_lbl)
+                    jf_it.setdefault("Tags", []).append(tag_lbl)
+                    print(f"  [SONARR->JELLYFIN] tagged Series {jf_it['Name']!r} with {tag_lbl!r}")
+                else:
+                    print(f"  [DRY-RUN SONARR->JELLYFIN] would tag Series {jf_it['Name']!r} with {tag_lbl!r}")
+                synced += 1
+
+    if radarr:
+        r_tag_map = {
+            str(t["label"]).lower(): int(t["id"]) for t in (radarr.get("tag") or [])
+        }
+        for tag_lbl in norm_sync:
+            tid = r_tag_map.get(tag_lbl)
+            if tid is None:
+                continue
+            for m_obj in movies_by_id.values():
+                if tid not in (m_obj.get("tags") or []):
+                    continue
+                jf_it = jf_movies_by_tmdb.get(str(m_obj.get("tmdbId") or "")) or jf_movies_by_imdb.get(
+                    str(m_obj.get("imdbId") or "")
+                )
+                if not jf_it:
+                    not_in_jf += 1
+                    print(f"  [PENDING] Radarr [{m_obj['id']}] {m_obj['title']} (tag={tag_lbl!r}) not in Jellyfin yet")
+                    continue
+                if any(t.lower() == tag_lbl for t in (jf_it.get("Tags") or [])):
+                    already_synced += 1
+                    continue
+                if apply:
+                    jf.add_tag(str(jf_it["Id"]), tag_lbl)
+                    jf_it.setdefault("Tags", []).append(tag_lbl)
+                    print(f"  [RADARR->JELLYFIN] tagged Movie {jf_it['Name']!r} with {tag_lbl!r}")
+                else:
+                    print(f"  [DRY-RUN RADARR->JELLYFIN] would tag Movie {jf_it['Name']!r} with {tag_lbl!r}")
+                synced += 1
+
+    print(
+        f"  jellyfin_items={len(jf_items)} newly_tagged={synced} "
+        f"already_tagged={already_synced} not_in_jellyfin_yet={not_in_jf}"
+    )
+
+
 def qb_credentials_from_arr(clients: list[ArrClient]) -> tuple[str, str]:
     for arr in clients:
         for dc in arr.get("downloadclient"):
@@ -894,6 +1200,26 @@ def build_parser() -> argparse.ArgumentParser:
         help="Optional qBittorrent password override (defaults to Sonarr/Radarr download client config).",
     )
     parser.add_argument(
+        "--sync-jellyfin-tags",
+        action="store_true",
+        help="Propagate tags (default: kids) from qBittorrent -> Sonarr/Radarr -> Jellyfin item Tags.",
+    )
+    parser.add_argument(
+        "--sync-tags",
+        default=os.environ.get("JELLYFIN_SYNC_TAGS", "kids"),
+        help="Comma-separated tag labels to propagate to Jellyfin (default: kids).",
+    )
+    parser.add_argument(
+        "--jellyfin-url",
+        default=os.environ.get("JELLYFIN_URL", "http://127.0.0.1:8096"),
+        help="Jellyfin base URL.",
+    )
+    parser.add_argument(
+        "--jellyfin-api-key",
+        default=os.environ.get("JELLYFIN_API_KEY"),
+        help="Optional Jellyfin API key override (defaults to seerr/settings.json).",
+    )
+    parser.add_argument(
         "--clean-mappings",
         action="store_true",
         help="Delete stale remote path mappings whose host matches no enabled download client (requires --apply).",
@@ -955,11 +1281,14 @@ def main() -> int:
         print("Error: --sonarr-only and --radarr-only are mutually exclusive", file=sys.stderr)
         return 2
 
-    any_explicit = args.queue or args.unmapped or args.clients or args.prune_stalled
+    any_explicit = (
+        args.queue or args.unmapped or args.clients or args.prune_stalled or args.sync_jellyfin_tags
+    )
     run_queue = args.queue or args.all or not any_explicit
     run_unmapped = args.unmapped or args.all or not any_explicit
     run_clients = args.clients or args.all or not any_explicit
     run_stalled = args.prune_stalled
+    run_jf_tags = args.sync_jellyfin_tags
 
     mode = "APPLY" if args.apply else "DRY-RUN"
     print(f"=== arr-import ({mode}) ===")
@@ -998,15 +1327,25 @@ def main() -> int:
             print(f"[ERROR] radarr: {exc}", file=sys.stderr)
             rc = 1
 
-    if run_stalled:
+    qb_client: QBittorrentClient | None = None
+    if run_stalled or run_jf_tags:
         try:
             qb_user = args.qb_user
             qb_pass = args.qb_pass
             if qb_user is None or qb_pass is None:
                 qb_user, qb_pass = qb_credentials_from_arr(arr_clients)
-            qb = QBittorrentClient(args.qb_url, qb_user, qb_pass)
+            qb_client = QBittorrentClient(args.qb_url, qb_user, qb_pass)
+        except Exception as exc:  # noqa: BLE001
+            if run_stalled:
+                print(f"[ERROR] qbittorrent login: {exc}", file=sys.stderr)
+                rc = 1
+            else:
+                print(f"[WARN] qbittorrent unavailable (skipping QB->*arr tag stage): {exc}", file=sys.stderr)
+
+    if run_stalled and qb_client is not None:
+        try:
             process_stalled(
-                qb,
+                qb_client,
                 arr_clients,
                 args.stalled_minutes,
                 args.stalled_tag,
@@ -1015,6 +1354,16 @@ def main() -> int:
             )
         except Exception as exc:  # noqa: BLE001
             print(f"[ERROR] qbittorrent stalled-prune: {exc}", file=sys.stderr)
+            rc = 1
+
+    if run_jf_tags:
+        try:
+            jf_key = read_jellyfin_api_key(config_dir, args.jellyfin_api_key)
+            jf = JellyfinClient(args.jellyfin_url, jf_key)
+            sync_tags = [t.strip() for t in args.sync_tags.split(",") if t.strip()]
+            sync_jellyfin_tags(jf, arr_clients, qb_client, sync_tags, args.apply)
+        except Exception as exc:  # noqa: BLE001
+            print(f"[ERROR] jellyfin tag-sync: {exc}", file=sys.stderr)
             rc = 1
 
     if not args.apply:

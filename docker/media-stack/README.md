@@ -98,9 +98,12 @@ arr-import --clients --clean-mappings --apply
 # (tag any torrent with `keep` in qBittorrent to exempt it):
 arr-import --prune-stalled
 arr-import --prune-stalled --stalled-minutes 60 --apply
+# Sync `kids` tags from qBittorrent -> Sonarr/Radarr -> Jellyfin (reads Jellyfin API key from seerr/settings.json):
+arr-import --sync-jellyfin-tags
+arr-import --sync-jellyfin-tags --apply
 ```
 
-`arr-stalled-prune.timer` in [nixos-media-host.nix](../../modules/features/nixos-media-host.nix) also runs `arr-import --prune-stalled --stalled-minutes 60 --apply` automatically every 30 minutes (`journalctl -u arr-stalled-prune -n 30`).
+`arr-stalled-prune.timer` (every 30m) and `jellyfin-tag-sync.timer` (every 15m) in [nixos-media-host.nix](../../modules/features/nixos-media-host.nix) run the stalled-torrent pruner and Jellyfin `kids` tag sync automatically (`journalctl -u arr-stalled-prune -u jellyfin-tag-sync -n 30`).
 
 ## Reproducible qBittorrent Configuration (`qb-configure`)
 

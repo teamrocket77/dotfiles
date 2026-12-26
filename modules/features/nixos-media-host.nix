@@ -137,6 +137,21 @@ _: {
               ExecStart = "${pkgs.python3}/bin/python3 ${../../docker/media-stack/arr-import.py} --prune-stalled --stalled-minutes 60 --apply";
             };
           };
+
+          jellyfin-tag-sync = {
+            description = "Sync kids tags from qBittorrent and Sonarr/Radarr into Jellyfin";
+            after = [
+              "docker.service"
+              "media-stack.service"
+            ];
+            wants = [
+              "docker.service"
+            ];
+            serviceConfig = {
+              Type = "oneshot";
+              ExecStart = "${pkgs.python3}/bin/python3 ${../../docker/media-stack/arr-import.py} --sync-jellyfin-tags --sync-tags kids --apply";
+            };
+          };
         };
 
         timers = {
@@ -156,6 +171,16 @@ _: {
             timerConfig = {
               OnBootSec = "10m";
               OnUnitActiveSec = "30m";
+              Persistent = true;
+            };
+          };
+
+          jellyfin-tag-sync = {
+            description = "Periodic sync of kids tags from qBittorrent/Sonarr/Radarr to Jellyfin";
+            wantedBy = [ "timers.target" ];
+            timerConfig = {
+              OnBootSec = "10m";
+              OnUnitActiveSec = "15m";
               Persistent = true;
             };
           };
