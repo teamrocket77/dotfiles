@@ -98,7 +98,9 @@ arr-import --clients --clean-mappings --apply
 # (tag any torrent with `keep` in qBittorrent to exempt it):
 arr-import --prune-stalled
 arr-import --prune-stalled --stalled-minutes 60 --apply
-# Sync `kids` tags from qBittorrent -> Sonarr/Radarr -> Jellyfin (reads Jellyfin API key from seerr/settings.json):
+# Sync `kids` tags from qBittorrent -> Sonarr/Radarr -> Jellyfin, plus automatic studio/rating
+# rules from jellyfin-tag-rules.json (reads Jellyfin API key from seerr/settings.json;
+# tag any Jellyfin item `no-kids` to exclude it from the automatic `kids` rule):
 arr-import --sync-jellyfin-tags
 arr-import --sync-jellyfin-tags --apply
 ```

@@ -1,0 +1,63 @@
+{
+  "kids": {
+    "studios": [
+      "pixar",
+      "walt disney",
+      "disney",
+      "cartoon network",
+      "nickelodeon",
+      "nick jr",
+      "nicktoons",
+      "pbs kids",
+      "dreamworks animation",
+      "illumination",
+      "studio ghibli",
+      "aardman",
+      "laika",
+      "blue sky studios",
+      "sony pictures animation",
+      "boomerang",
+      "sesame workshop",
+      "abc kids",
+      "cbeebies",
+      "ludo studio"
+    ],
+    "always_ratings": [
+      "TV-Y",
+      "TV-Y7",
+      "TV-Y7-FV",
+      "TV-G"
+    ],
+    "genre_ratings": {
+      "ratings": [
+        "G"
+      ],
+      "require_any_genre": [
+        "Animation",
+        "Family"
+      ]
+    },
+    "allowed_ratings": [
+      "G",
+      "PG",
+      "TV-Y",
+      "TV-Y7",
+      "TV-Y7-FV",
+      "TV-G",
+      "TV-PG",
+      "APPROVED",
+      "PASSED"
+    ],
+    "blocked_ratings": [
+      "PG-13",
+      "R",
+      "NC-17",
+      "TV-14",
+      "TV-MA",
+      "UNRATED",
+      "NR",
+      "NOT RATED"
+    ],
+    "exclude_tag": "no-kids"
+  }
+}

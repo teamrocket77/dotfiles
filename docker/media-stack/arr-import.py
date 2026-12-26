@@ -20,6 +20,7 @@ from pathlib import Path
 from typing import Any
 
 VIDEO_EXTS = {".mkv", ".mp4", ".avi", ".ts", ".m4v", ".mov", ".wmv"}
+DEFAULT_TAG_RULES_FILE = Path(__file__).resolve().with_name("jellyfin-tag-rules.json")
 RELEASE_NOISE_RE = re.compile(
     r"(?:\b(?:1080p|720p|2160p|480p|4k|uhd|hdr|sdr|dv|bluray|blu-ray|bdrip|brrip|"
     r"web-dl|webdl|webrip|web|dvdrip|hdtv|remux|remastered|proper|repack|dc|"
@@ -219,7 +220,7 @@ class JellyfinClient:
             {
                 "IncludeItemTypes": "Series,Movie",
                 "Recursive": "true",
-                "Fields": "ProviderIds,Tags,Path",
+                "Fields": "ProviderIds,Tags,Path,Studios,Genres,OfficialRating",
             },
         )
         return list((resp or {}).get("Items") or [])
@@ -245,11 +246,46 @@ def ensure_arr_tag(arr: ArrClient, label: str, apply: bool) -> int | None:
     return int(created["id"])
 
 
+def matches_tag_rule(item: dict[str, Any], rule: dict[str, Any]) -> bool:
+    existing_tags = {str(t).lower() for t in (item.get("Tags") or [])}
+    exclude_tag = str(rule.get("exclude_tag") or "").strip().lower()
+    if exclude_tag and exclude_tag in existing_tags:
+        return False
+
+    rating = str(item.get("OfficialRating") or "").upper().strip()
+    blocked = {str(r).upper() for r in (rule.get("blocked_ratings") or [])}
+    if rating and rating in blocked:
+        return False
+
+    always_ratings = {str(r).upper() for r in (rule.get("always_ratings") or [])}
+    if rating and rating in always_ratings:
+        return True
+
+    genres = {str(g) for g in (item.get("Genres") or [])}
+    genre_ratings = rule.get("genre_ratings") or {}
+    gr_ratings = {str(r).upper() for r in (genre_ratings.get("ratings") or [])}
+    gr_genres = {str(g) for g in (genre_ratings.get("require_any_genre") or [])}
+    if rating and rating in gr_ratings and (not gr_genres or bool(genres & gr_genres)):
+        return True
+
+    studios = " | ".join(str(s.get("Name") or "") for s in (item.get("Studios") or [])).lower()
+    rule_studios = [str(s).lower() for s in (rule.get("studios") or []) if str(s).strip()]
+    studio_hit = bool(rule_studios) and any(tok in studios for tok in rule_studios)
+    if not studio_hit:
+        return False
+
+    allowed = {str(r).upper() for r in (rule.get("allowed_ratings") or [])}
+    if rating:
+        return not allowed or rating in allowed
+    return bool(genres & {"Animation", "Family"})
+
+
 def sync_jellyfin_tags(
     jf: JellyfinClient,
     arr_clients: list[ArrClient],
     qb: QBittorrentClient | None,
     sync_tags: list[str],
+    tag_rules: dict[str, dict[str, Any]],
     apply: bool,
 ) -> None:
     norm_sync = [t.strip().lower() for t in sync_tags if t.strip()]
@@ -456,9 +492,38 @@ def sync_jellyfin_tags(
                     print(f"  [DRY-RUN RADARR->JELLYFIN] would tag Movie {jf_it['Name']!r} with {tag_lbl!r}")
                 synced += 1
 
+    # Stage C: Declarative studio/rating/genre rules -> Jellyfin item Tags
+    rule_tagged = 0
+    rule_already = 0
+    if tag_rules:
+        for tag_lbl, rule in tag_rules.items():
+            tag_l = tag_lbl.strip().lower()
+            if not tag_l:
+                continue
+            for jf_it in jf_items:
+                if not matches_tag_rule(jf_it, rule):
+                    continue
+                if any(t.lower() == tag_l for t in (jf_it.get("Tags") or [])):
+                    rule_already += 1
+                    continue
+                if apply:
+                    jf.add_tag(str(jf_it["Id"]), tag_l)
+                    jf_it.setdefault("Tags", []).append(tag_l)
+                    print(
+                        f"  [RULE->JELLYFIN] tagged {jf_it.get('Type')} {jf_it.get('Name')!r} "
+                        f"({jf_it.get('ProductionYear')}) with {tag_l!r}"
+                    )
+                else:
+                    print(
+                        f"  [DRY-RUN RULE->JELLYFIN] would tag {jf_it.get('Type')} {jf_it.get('Name')!r} "
+                        f"({jf_it.get('ProductionYear')}) with {tag_l!r}"
+                    )
+                rule_tagged += 1
+
     print(
-        f"  jellyfin_items={len(jf_items)} newly_tagged={synced} "
-        f"already_tagged={already_synced} not_in_jellyfin_yet={not_in_jf}"
+        f"  jellyfin_items={len(jf_items)} arr_newly_tagged={synced} "
+        f"arr_already_tagged={already_synced} not_in_jellyfin_yet={not_in_jf} "
+        f"rule_newly_tagged={rule_tagged} rule_already_tagged={rule_already}"
     )
 
 
@@ -1220,6 +1285,11 @@ def build_parser() -> argparse.ArgumentParser:
         help="Optional Jellyfin API key override (defaults to seerr/settings.json).",
     )
     parser.add_argument(
+        "--tag-rules-file",
+        default=os.environ.get("JELLYFIN_TAG_RULES_FILE", str(DEFAULT_TAG_RULES_FILE)),
+        help=f"Optional JSON file of Jellyfin studio/rating auto-tag rules (default: {DEFAULT_TAG_RULES_FILE}).",
+    )
+    parser.add_argument(
         "--clean-mappings",
         action="store_true",
         help="Delete stale remote path mappings whose host matches no enabled download client (requires --apply).",
@@ -1361,7 +1431,13 @@ def main() -> int:
             jf_key = read_jellyfin_api_key(config_dir, args.jellyfin_api_key)
             jf = JellyfinClient(args.jellyfin_url, jf_key)
             sync_tags = [t.strip() for t in args.sync_tags.split(",") if t.strip()]
-            sync_jellyfin_tags(jf, arr_clients, qb_client, sync_tags, args.apply)
+            rules_path = Path(args.tag_rules_file)
+            tag_rules: dict[str, dict[str, Any]] = (
+                json.loads(rules_path.read_text(encoding="utf-8"))
+                if rules_path.is_file()
+                else {}
+            )
+            sync_jellyfin_tags(jf, arr_clients, qb_client, sync_tags, tag_rules, args.apply)
         except Exception as exc:  # noqa: BLE001
             print(f"[ERROR] jellyfin tag-sync: {exc}", file=sys.stderr)
             rc = 1

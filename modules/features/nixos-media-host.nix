@@ -29,7 +29,7 @@ _: {
           name = "arr-import";
           runtimeInputs = [ pkgs.python3 ];
           text = ''
-            exec python3 ${../../docker/media-stack/arr-import.py} "$@"
+            exec python3 ${../../docker/media-stack/arr-import.py} --tag-rules-file ${../../docker/media-stack/jellyfin-tag-rules.json} "$@"
           '';
         })
         (pkgs.writeShellApplication {
@@ -149,7 +149,7 @@ _: {
             ];
             serviceConfig = {
               Type = "oneshot";
-              ExecStart = "${pkgs.python3}/bin/python3 ${../../docker/media-stack/arr-import.py} --sync-jellyfin-tags --sync-tags kids --apply";
+              ExecStart = "${pkgs.python3}/bin/python3 ${../../docker/media-stack/arr-import.py} --sync-jellyfin-tags --sync-tags kids --tag-rules-file ${../../docker/media-stack/jellyfin-tag-rules.json} --apply";
             };
           };
         };
