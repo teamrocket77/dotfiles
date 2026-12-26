@@ -16,6 +16,7 @@ let
     romarr = 6868;
     home = 3001;
     logs = 8082;
+    grafana = 3000;
   };
 in
 {

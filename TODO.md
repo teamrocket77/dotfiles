@@ -12,12 +12,11 @@
   - `*arr` API keys in `media-stack/config/*/config.xml`.
 
 ## OpenTelemetry (OTel) Observability Stack
-- [ ] Deploy `opentelemetry-collector` on NixOS (native NixOS service or container) collecting:
-  - Host metrics (`hostmetrics`)
-  - Systemd journal logs (`journald`)
-  - Docker container metrics and logs (`docker_stats` / `filelog`)
-  - Caddy access logs/metrics and service health checks
-- [ ] Choose and deploy a telemetry backend UI/application to receive OTLP data (e.g., Grafana + Prometheus/VictoriaMetrics + Loki + Tempo, or an all-in-one OTel-native app like SigNoz or HyperDX), exposed over Tailscale / `.local` via Caddy.
+- [x] Deploy `opentelemetry-collector` on NixOS (`docker/observability/` + `modules/features/nixos-observability.nix`) collecting:
+  - Native NixOS Prometheus exporters (`node` with `systemd`, `zfs`, `smartctl`)
+  - Docker container metrics (`docker_stats`) and JSON logs (`filelog/docker`)
+  - Caddy access logs (`/var/log/caddy/*.log`) and OTLP (`4317`/`4318`)
+- [x] Deploy Prometheus (OTLP receiver, 15d retention), Loki (OTLP endpoint, 14d retention), and Grafana (`http://grafana.local`, port `3000`) with provisioned datasources.
 - [ ] Enable OTel export from Antigravity CLI/SDK if desired, and instrument custom scripts (`docker/media-stack/rom-scanner.py`, `media-stack`).
 
 ## Tailscale Shared-Node Lockdown & Loopback Hardening (after Docker merge + OTel)

@@ -129,6 +129,7 @@ in
         desktop
         networking
         media-host
+        observability
         homepage
         rex
         antigravity

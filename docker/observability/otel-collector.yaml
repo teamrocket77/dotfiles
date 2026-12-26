@@ -1,0 +1,104 @@
+receivers:
+  otlp:
+    protocols:
+      grpc:
+        endpoint: 0.0.0.0:4317
+      http:
+        endpoint: 0.0.0.0:4318
+
+  prometheus:
+    config:
+      scrape_configs:
+        - job_name: nixos-node
+          scrape_interval: 15s
+          static_configs:
+            - targets: ["host.docker.internal:9100"]
+        - job_name: nixos-zfs
+          scrape_interval: 30s
+          static_configs:
+            - targets: ["host.docker.internal:9134"]
+        - job_name: nixos-smartctl
+          scrape_interval: 60s
+          static_configs:
+            - targets: ["host.docker.internal:9633"]
+
+  docker_stats:
+    endpoint: unix:///var/run/docker.sock
+    collection_interval: 15s
+
+  filelog/caddy:
+    include:
+      - /var/log/caddy/*.log
+    start_at: end
+    include_file_name: true
+    operators:
+      - type: json_parser
+        if: 'body matches "^\\{"'
+      - type: add
+        field: resource["service.name"]
+        value: caddy
+
+  filelog/docker:
+    include:
+      - /var/lib/docker/containers/*/*-json.log
+    start_at: end
+    include_file_path: true
+    operators:
+      - type: container
+        id: container-parser
+      - type: add
+        field: resource["service.name"]
+        value: docker
+
+processors:
+  memory_limiter:
+    check_interval: 5s
+    limit_mib: 512
+    spike_limit_mib: 128
+
+  resource/host:
+    attributes:
+      - key: host.name
+        value: nixos
+        action: upsert
+
+  batch:
+    timeout: 5s
+    send_batch_size: 1024
+
+exporters:
+  otlphttp/prometheus:
+    endpoint: http://prometheus:9090/api/v1/otlp
+    tls:
+      insecure: true
+
+  otlphttp/loki:
+    endpoint: http://loki:3100/otlp
+    tls:
+      insecure: true
+
+service:
+  pipelines:
+    metrics:
+      receivers:
+        - otlp
+        - prometheus
+        - docker_stats
+      processors:
+        - memory_limiter
+        - resource/host
+        - batch
+      exporters:
+        - otlphttp/prometheus
+
+    logs:
+      receivers:
+        - otlp
+        - filelog/caddy
+        - filelog/docker
+      processors:
+        - memory_limiter
+        - resource/host
+        - batch
+      exporters:
+        - otlphttp/loki
