@@ -1,8 +1,20 @@
 # Media Stack (Docker Compose)
 
-Replaces the native NixOS systemd services (`sonarr`, `radarr`, `lidarr`, `prowlarr`, `jackett`, `flaresolverr`, `seerr`) with Docker containers (plus `bazarr`, `recyclarr`, `romarr`, and `clamav`) running under `PUID=993` / `PGID=993` (`jellyfin:sys_user` on the NixOS host; `clamav` uses its own container user with a named volume `clamav-db`).
+Unified Docker Compose stack managing **Gluetun VPN**, **qBittorrent (`bit`)**, **Jellyfin** (with NVIDIA CDI GPU passthrough), **Sonarr**, **Radarr**, **Lidarr**, **Prowlarr**, **Jackett**, **FlareSolverr**, **Seerr**, **Bazarr**, **Recyclarr**, **ROMarr**, and **ClamAV** on a single `media` bridge network under `PUID=993` / `PGID=993` (`jellyfin:sys_user` on the NixOS host; `gluetun` runs with `NET_ADMIN`, and `clamav` uses its own container user with a named volume `clamav-db`).
 
-Mounting `/kyogre:/kyogre` preserves existing library paths in the `*arr` databases and keeps hardlinks / atomic moves working on the ZFS pool.
+Mounting `/kyogre:/kyogre` on the `*arr` containers preserves existing library paths and keeps ZFS hardlinks / atomic moves working. `gluetun`, `qbittorrent`, and `jellyfin` retain their existing bind mounts (`../wg-bitorrent/{gluetun,qb-config}` and `../jellyfin/alt_config`) for zero data movement and instant rollback.
+
+## One-time cutover from split `wg-bitorrent` / `jellyfin` stacks
+
+Stop the standalone `wg-bitorrent` and `jellyfin` stacks before running `nh os switch` so container names (`gluetun`, `bit`, `jellyfin`) and host ports (`8081`, `8096`) do not collide:
+
+```sh
+docker compose -f /home/drif/code/torrenting/wg-bitorrent/docker-compose.yml down
+docker compose -f /home/drif/code/torrenting/jellyfin/docker-compose.yml down
+nh os switch
+# Once verified healthy, remove the unused legacy networks:
+docker network rm wg-bitorrent_default jellyfin_default
+```
 
 ## One-time migration on `nixos` (`192.168.0.194`)
 

@@ -1,4 +1,82 @@
 services:
+  gluetun:
+    image: qmcgaw/gluetun:latest
+    container_name: gluetun
+    restart: unless-stopped
+    cap_add:
+      - NET_ADMIN
+    devices:
+      - /dev/net/tun:/dev/net/tun
+    volumes:
+      - ../wg-bitorrent/gluetun:/gluetun
+    environment:
+      VPN_SERVICE_PROVIDER: custom
+      OPENVPN_CUSTOM_CONFIG: /gluetun/custom.conf
+      TZ: America/Los_Angeles
+    ports:
+      - "8081:8081"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- https://ifconfig.me || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 15s
+    networks:
+      - media
+
+  qbittorrent:
+    image: lscr.io/linuxserver/qbittorrent:libtorrentv1
+    container_name: bit
+    restart: unless-stopped
+    depends_on:
+      gluetun:
+        condition: service_healthy
+    network_mode: service:gluetun
+    environment:
+      PUID: 993
+      PGID: 993
+      TZ: America/Los_Angeles
+      WEBUI_PORT: 8081
+      TORRENTING_PORT: 6881
+    volumes:
+      - ../wg-bitorrent/qb-config:/config
+      - /kyogre/downloads:/downloads:rw
+
+  jellyfin:
+    image: lscr.io/linuxserver/jellyfin:10.11.11
+    container_name: jellyfin
+    restart: unless-stopped
+    ports:
+      - "8096:8096"
+    environment:
+      PUID: 993
+      PGID: 993
+      TZ: America/Los_Angeles
+      NVIDIA_VISIBLE_DEVICES: all
+      NVIDIA_DRIVER_DEVICES: all
+      JELLYFIN_PublishedServerUrl: 192.168.0.194
+    volumes:
+      - ../jellyfin/alt_config:/config:rw
+      - /kyogre/movies:/movies
+      - /kyogre/shows:/shows
+      - /kyogre/music:/music
+    healthcheck:
+      test: ["CMD-SHELL", "curl -f http://localhost:8096/health || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 20s
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: cdi
+              capabilities: [gpu]
+              device_ids:
+                - nvidia.com/gpu=all
+    networks:
+      - media
+
   sonarr:
     image: lscr.io/linuxserver/sonarr:latest
     container_name: sonarr
@@ -20,7 +98,6 @@ services:
       start_period: 30s
     networks:
       - media
-      - wg-bitorrent_default
 
   radarr:
     image: lscr.io/linuxserver/radarr:latest
@@ -43,7 +120,6 @@ services:
       start_period: 30s
     networks:
       - media
-      - wg-bitorrent_default
 
   lidarr:
     image: lscr.io/linuxserver/lidarr:latest
@@ -66,7 +142,6 @@ services:
       start_period: 30s
     networks:
       - media
-      - wg-bitorrent_default
 
   prowlarr:
     image: lscr.io/linuxserver/prowlarr:latest
@@ -152,7 +227,6 @@ services:
       start_period: 30s
     networks:
       - media
-      - jellyfin_default
 
   bazarr:
     image: lscr.io/linuxserver/bazarr:latest
@@ -223,7 +297,6 @@ services:
       start_period: 30s
     networks:
       - media
-      - wg-bitorrent_default
 
   clamav:
     image: clamav/clamav:latest
@@ -249,10 +322,6 @@ services:
 networks:
   media:
     driver: bridge
-  wg-bitorrent_default:
-    external: true
-  jellyfin_default:
-    external: true
 
 volumes:
   clamav-db:

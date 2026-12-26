@@ -5,17 +5,7 @@
 - [ ] Migrate `romarr.env`, `*arr` API keys (currently scraped from XML in `media-stack.service`), VPN/WireGuard keys, and future OTel/bouncer credentials to declarative secrets.
 
 ## Unified Docker Compose Stack (Torrenting & Media)
-- [ ] Consolidate all `/home/drif/code/torrenting` stacks into `docker/` (single unified `docker-compose.yml` or Compose `include:` files) on one shared `media` bridge network so `external: true` networks (`wg-bitorrent_default`, `jellyfin_default`) are no longer needed and `systemd.services.media-stack` manages everything reproducibly:
-  - **`media-stack` (already in `docker/media-stack/docker-compose.yml`):** `sonarr`, `radarr`, `lidarr`, `prowlarr`, `jackett`, `flaresolverr`, `seerr`, `bazarr`, `recyclarr`, `romarr`, `clamav` (`PUID/PGID=993`).
-  - **`jellyfin` (`/home/drif/code/torrenting/jellyfin/docker-compose.yml`):**
-    - `lscr.io/linuxserver/jellyfin:10.11.11`, port `8096`, `PUID/PGID=993`, `JELLYFIN_PublishedServerUrl=192.168.0.194`.
-    - NVIDIA CDI GPU reservation (`driver: cdi`, `capabilities: [gpu]`, `device_ids: [nvidia.com/gpu=all]`).
-    - State currently lives in `./alt_config:/config:rw` (note `alt_config`, not `config`); media mounts `/kyogre/{movies,shows,music}`.
-    - Normalize `TZ=Europe/Madrid` → `America/Los_Angeles` when migrating.
-  - **`wg-bitorrent` (`/home/drif/code/torrenting/wg-bitorrent/docker-compose.yml`):**
-    - `gluetun` (`qmcgaw/gluetun:latest`, `cap_add: [NET_ADMIN]`, `/dev/net/tun`, `VPN_SERVICE_PROVIDER=custom`, `OPENVPN_CUSTOM_CONFIG=/gluetun/custom.conf`, mounts `./gluetun:/gluetun`, ports `8081`, `8888`, `8388/{tcp,udp}`, healthcheck `wget -qO- https://ifconfig.me`).
-    - `qbittorrent` (`lscr.io/linuxserver/qbittorrent:libtorrentv1`, `container_name: bit`, `network_mode: service:gluetun`, `depends_on: gluetun (service_healthy)`, `PUID/PGID=993`, `WEBUI_PORT=8081`, `TORRENTING_PORT=6881`, mounts `./qb-config:/config` and `/kyogre/downloads:/downloads:rw`).
-    - Normalize `TZ=Europe/London` → `America/Los_Angeles` when migrating.
+- [x] Consolidate all `/home/drif/code/torrenting` stacks into `docker/media-stack/docker-compose.yml` (`gluetun`, `qbittorrent`, `jellyfin`, `*arr`, `seerr`, `bazarr`, `recyclarr`, `romarr`, `clamav`) on one shared `media` bridge network (eliminating external `wg-bitorrent_default` and `jellyfin_default` networks, normalizing `TZ=America/Los_Angeles`, and removing unused Gluetun `8888`/`8388` proxy ports).
 - [ ] Keep all secret files **out of plaintext Git** (this repo is public — encrypt with `sops-nix`/`agenix` or keep untracked on `nixos`):
   - `/home/drif/code/torrenting/wg-bitorrent/gluetun/custom.conf` (and legacy `mullvad_config_linux_se_mma/mullvad_userpass.txt`, `wg_confs/wg0.conf`) — VPN credentials and private keys.
   - `/home/drif/code/torrenting/media-stack/romarr.env` — `ROMARR_VIRUSTOTAL_API_KEY` (and any IGDB credentials).
@@ -34,7 +24,7 @@
 - [ ] Bind internal Docker container ports (`homepage` `:3001`, `dozzle` `:8082`, `*arr`, Grafana, future `immich` `:2283`) to `127.0.0.1` instead of `0.0.0.0` so Docker iptables cannot bypass the NixOS firewall, routing all access through Caddy / `tailscale serve`.
 - [ ] Restrict `tailscale0` access (via Tailscale ACLs + NixOS firewall / Caddy IP allowlist) so shared external Tailscale nodes (e.g. `sand-01` `100.112.40.44`) can only reach explicitly approved port(s) and cannot access Homepage, Dozzle, `*arr`, NFS, or future Immich photos.
 - [ ] Narrow `/kyogre/roms` NFS export in `modules/features/nixos-media-host.nix` from `100.64.0.0/10` to owned Tailscale device IPs (unless shared intentionally).
-- [ ] Remove unused Gluetun proxy port publishes (`8888`, `8388`) from `0.0.0.0` during the Docker Compose merge.
+- [x] Remove unused Gluetun proxy port publishes (`8888`, `8388`) from `0.0.0.0` during the Docker Compose merge.
 
 ## Photos, Backups & Homelab Nice-to-Haves
 - [ ] Set up automated encrypted off-box backups (`services.restic` to Backblaze B2 / Cloudflare R2) for `*arr`, Jellyfin, Seerr, qBittorrent configs/DBs (and future Immich photos, since `kyogre` is a 2-disk stripe with no redundancy).
