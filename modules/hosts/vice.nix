@@ -13,6 +13,7 @@
           aerospace
           homebrew
           tailscale
+          rex
           macos-defaults
           nh
         ];
