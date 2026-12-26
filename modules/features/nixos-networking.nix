@@ -14,7 +14,8 @@ let
     lounge = 9000;
     bazarr = 6767;
     romarr = 6868;
-    home = 3001;
+    home = 7575;
+    homarr = 7575;
     logs = 8082;
     grafana = 3000;
   };
@@ -101,7 +102,7 @@ in
                     reverse_proxy http://127.0.0.1:8096
                   }
                   handle {
-                    reverse_proxy http://127.0.0.1:3001
+                    reverse_proxy http://127.0.0.1:7575
                   }
                 '';
               };

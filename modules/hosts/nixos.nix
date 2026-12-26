@@ -130,7 +130,7 @@ in
         networking
         media-host
         observability
-        homepage
+        homarr
         rex
         antigravity
         nh
