@@ -46,7 +46,6 @@
           { name = "alacritty"; }
           { name = "1password-cli"; }
           { name = "rex-app"; }
-          { name = "tailscale-app"; }
         ];
       };
     };

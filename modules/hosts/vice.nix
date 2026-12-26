@@ -12,6 +12,7 @@
           dev-tools
           aerospace
           homebrew
+          tailscale
           macos-defaults
           nh
         ];
