@@ -30,6 +30,17 @@
 - [ ] Choose and deploy a telemetry backend UI/application to receive OTLP data (e.g., Grafana + Prometheus/VictoriaMetrics + Loki + Tempo, or an all-in-one OTel-native app like SigNoz or HyperDX), exposed over Tailscale / `.local` via Caddy.
 - [ ] Enable OTel export from Antigravity CLI/SDK if desired, and instrument custom scripts (`docker/media-stack/rom-scanner.py`, `media-stack`).
 
+## Tailscale Shared-Node Lockdown & Loopback Hardening (after Docker merge + OTel)
+- [ ] Bind internal Docker container ports (`homepage` `:3001`, `dozzle` `:8082`, `*arr`, Grafana, future `immich` `:2283`) to `127.0.0.1` instead of `0.0.0.0` so Docker iptables cannot bypass the NixOS firewall, routing all access through Caddy / `tailscale serve`.
+- [ ] Restrict `tailscale0` access (via Tailscale ACLs + NixOS firewall / Caddy IP allowlist) so shared external Tailscale nodes (e.g. `sand-01` `100.112.40.44`) can only reach explicitly approved port(s) and cannot access Homepage, Dozzle, `*arr`, NFS, or future Immich photos.
+- [ ] Narrow `/kyogre/roms` NFS export in `modules/features/nixos-media-host.nix` from `100.64.0.0/10` to owned Tailscale device IPs (unless shared intentionally).
+- [ ] Remove unused Gluetun proxy port publishes (`8888`, `8388`) from `0.0.0.0` during the Docker Compose merge.
+
+## Photos, Backups & Homelab Nice-to-Haves
+- [ ] Set up automated encrypted off-box backups (`services.restic` to Backblaze B2 / Cloudflare R2) for `*arr`, Jellyfin, Seerr, qBittorrent configs/DBs (and future Immich photos, since `kyogre` is a 2-disk stripe with no redundancy).
+- [ ] Evaluate deploying **Immich** (NVIDIA GPU accelerated, native iOS auto-backup with LAN ↔ Tailscale URL switching, isolated behind Tailscale ACLs + loopback/Caddy).
+- [ ] Evaluate lightweight alerts & QoL additions: `ntfy` / Discord push alerts (for `smartd`, ZFS scrub, `rom-scanner`, Sonarr/Radarr/Seerr), **Uptime Kuma**, **Jellystat**, and **AdGuard Home** + Tailscale Split DNS.
+
 ## Remote IRC Bouncer + Local Halloy Client
 - [ ] Run an IRC bouncer on NixOS (e.g., `services.soju` or `znc`) over Tailscale so IRC connections stay online 24/7 with scrollback/history (and evaluate retiring or replacing `/home/drif/repos/services/irc` `lounge` on port `9000`).
 - [ ] Symlink `halloy/config.toml` via Home Manager on macOS and point Halloy at the NixOS bouncer over Tailscale (storing bouncer credentials in secrets management).

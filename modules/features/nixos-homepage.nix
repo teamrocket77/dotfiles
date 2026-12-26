@@ -38,6 +38,7 @@ _: {
           install -m 0644 -o drif -g users ${../../docker/homepage/config/services.yaml} "$stack_dir/config/services.yaml"
           install -m 0644 -o drif -g users ${../../docker/homepage/config/bookmarks.yaml} "$stack_dir/config/bookmarks.yaml"
           install -m 0644 -o drif -g users ${../../docker/homepage/config/custom.css} "$stack_dir/config/custom.css"
+          install -m 0644 -o drif -g users ${../../docker/homepage/config/custom.js} "$stack_dir/config/custom.js"
 
           python3 - "$media_cfg" "$stack_dir/.env" <<'PY'
           import json, re, sys
