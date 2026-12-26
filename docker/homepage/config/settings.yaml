@@ -6,7 +6,7 @@ headerStyle: boxed
 cardBlur: xl
 statusStyle: dot
 showStats: true
-useEqualHeights: false
+useEqualHeights: true
 hideVersion: true
 fiveColumns: false
 
