@@ -38,6 +38,7 @@ services:
       TZ: America/Los_Angeles
       WEBUI_PORT: 8081
       TORRENTING_PORT: 6881
+      DOCKER_MODS: ghcr.io/vuetorrent/vuetorrent-lsio-mod:latest
     volumes:
       - ../wg-bitorrent/qb-config:/config
       - /kyogre/downloads:/downloads:rw

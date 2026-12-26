@@ -1,5 +1,7 @@
 {
   "preferences": {
+    "alternative_webui_enabled": true,
+    "alternative_webui_path": "/vuetorrent",
     "announce_to_all_tiers": true,
     "announce_to_all_trackers": true,
     "anonymous_mode": false,
