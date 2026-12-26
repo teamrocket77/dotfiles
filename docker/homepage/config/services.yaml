@@ -1,147 +1,151 @@
-- Media:
+- Media & Streaming:
     - Jellyfin:
-        icon: jellyfin.png
+        icon: jellyfin.svg
         href: http://jellyfin.local
-        description: Media server
+        description: Movies, Shows & Kids profiles
         server: my-docker
         container: jellyfin
         widget:
           type: jellyfin
-          url: http://host.docker.internal:8096
+          url: http://192.168.0.194:8096
           key: "{{HOMEPAGE_VAR_JELLYFIN_API_KEY}}"
           enableBlocks: true
           enableNowPlaying: true
+          enableUser: true
+          enableMediaControl: false
 
     - Seerr:
-        icon: jellyseerr.png
+        icon: jellyseerr.svg
         href: http://seerr.local
-        description: Media requests
+        description: Request movies & shows
         server: my-docker
         container: seerr
         widget:
           type: jellyseerr
-          url: http://host.docker.internal:5055
+          url: http://192.168.0.194:5055
           key: "{{HOMEPAGE_VAR_SEERR_API_KEY}}"
 
     - ROMarr:
-        icon: mdi-gamepad-variant
+        icon: retroarch.svg
         href: http://romarr.local
-        description: ROM library manager
+        description: ROM library & virus scanning
         server: my-docker
         container: romarr
+        siteMonitor: http://192.168.0.194:6868/api/health
 
-- Automation:
+- Media Automation:
     - Sonarr:
-        icon: sonarr.png
+        icon: sonarr.svg
         href: http://sonarr.local
-        description: TV & Anime automation
+        description: TV & Anime series
         server: my-docker
         container: sonarr
         widget:
           type: sonarr
-          url: http://host.docker.internal:8989
+          url: http://192.168.0.194:8989
           key: "{{HOMEPAGE_VAR_SONARR_API_KEY}}"
           enableQueue: true
 
     - Radarr:
-        icon: radarr.png
+        icon: radarr.svg
         href: http://radarr.local
-        description: Movie automation
+        description: Movie library
         server: my-docker
         container: radarr
         widget:
           type: radarr
-          url: http://host.docker.internal:7878
+          url: http://192.168.0.194:7878
           key: "{{HOMEPAGE_VAR_RADARR_API_KEY}}"
           enableQueue: true
 
     - Lidarr:
-        icon: lidarr.png
+        icon: lidarr.svg
         href: http://lidarr.local
-        description: Music automation
+        description: Music library
         server: my-docker
         container: lidarr
         widget:
           type: lidarr
-          url: http://host.docker.internal:8686
+          url: http://192.168.0.194:8686
           key: "{{HOMEPAGE_VAR_LIDARR_API_KEY}}"
 
     - Bazarr:
-        icon: bazarr.png
+        icon: bazarr.svg
         href: http://bazarr.local
-        description: Subtitles
+        description: Subtitle automation
         server: my-docker
         container: bazarr
         widget:
           type: bazarr
-          url: http://host.docker.internal:6767
+          url: http://192.168.0.194:6767
           key: "{{HOMEPAGE_VAR_BAZARR_API_KEY}}"
 
 - Downloads & Indexers:
     - qBittorrent:
-        icon: qbittorrent.png
+        icon: qbittorrent.svg
         href: http://qbittorrent.local
-        description: Torrent client (via Gluetun VPN)
+        description: Downloads over Gluetun VPN
         server: my-docker
         container: bit
         widget:
           type: qbittorrent
-          url: http://host.docker.internal:8081
+          url: http://192.168.0.194:8081
           enableLeechProgress: true
 
     - Prowlarr:
-        icon: prowlarr.png
+        icon: prowlarr.svg
         href: http://prowlarr.local
-        description: Indexer manager
+        description: Unified indexer sync
         server: my-docker
         container: prowlarr
         widget:
           type: prowlarr
-          url: http://host.docker.internal:9696
+          url: http://192.168.0.194:9696
           key: "{{HOMEPAGE_VAR_PROWLARR_API_KEY}}"
 
     - Jackett:
-        icon: jackett.png
+        icon: jackett.svg
         href: http://jackett.local
         description: Legacy indexer proxy
         server: my-docker
         container: jackett
+        siteMonitor: http://192.168.0.194:9117/UI/Login
 
-- System & Tools:
-    - Dozzle:
-        icon: dozzle.png
+- Infrastructure & Tools:
+    - Dozzle Logs:
+        icon: dozzle.svg
         href: http://logs.local
-        description: Live Docker container logs
+        description: Live Docker logs & restarts
         server: my-docker
         container: dozzle
 
     - The Lounge:
-        icon: thelounge.png
+        icon: thelounge.svg
         href: http://lounge.local
-        description: Web IRC client
+        description: Persistent Web IRC
         server: my-docker
         container: lounge
 
     - Gluetun VPN:
-        icon: gluetun.png
-        description: OpenVPN tunnel for qBittorrent
+        icon: gluetun.svg
+        description: OpenVPN kill-switch tunnel
         server: my-docker
         container: gluetun
 
     - FlareSolverr:
-        icon: flaresolverr.png
+        icon: flaresolverr.svg
         description: Cloudflare challenge proxy
         server: my-docker
         container: flaresolverr
 
     - Recyclarr:
-        icon: recyclarr.png
+        icon: recyclarr.svg
         description: TRaSH Guides nightly sync
         server: my-docker
         container: recyclarr
 
     - ClamAV:
-        icon: clamav.png
+        icon: clamav.svg
         description: ROM malware scanner daemon
         server: my-docker
         container: clamav

@@ -1,21 +1,35 @@
-title: NixOS Homelab
+title: NixOS • kyogre
+favicon: https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/svg/nixos.svg
 theme: dark
 color: slate
-headerStyle: clean
+headerStyle: boxedWidgets
+cardBlur: md
 statusStyle: dot
 showStats: true
-hideVersion: false
+useEqualHeights: true
+hideVersion: true
+fiveColumns: false
+
+quicklaunch:
+  searchDescriptions: true
+  hideInternetSearch: false
+  showSearchSuggestions: true
+  hideVisitURL: true
 
 layout:
-  Media:
+  Media & Streaming:
     style: row
     columns: 3
-  Automation:
+    icon: mdi-television-play
+  Media Automation:
     style: row
     columns: 4
+    icon: mdi-auto-fix
   Downloads & Indexers:
     style: row
     columns: 3
-  System & Tools:
+    icon: mdi-download-network
+  Infrastructure & Tools:
     style: row
-    columns: 4
+    columns: 3
+    icon: mdi-server-network

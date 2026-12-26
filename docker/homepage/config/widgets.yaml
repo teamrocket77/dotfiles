@@ -1,17 +1,23 @@
+- greeting:
+    text_size: 2xl
+    text: "NixOS Homelab"
+
 - resources:
+    label: System
     cpu: true
     memory: true
     uptime: true
+    expanded: true
+
+- resources:
+    label: Storage
+    expanded: true
     disk:
       - /
       - /kyogre
 
-- search:
-    provider: duckduckgo
-    target: _blank
-
 - datetime:
-    text_size: xl
+    text_size: lg
     format:
       dateStyle: medium
       timeStyle: short
