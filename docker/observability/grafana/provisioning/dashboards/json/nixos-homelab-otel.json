@@ -44,7 +44,8 @@
           { "matcher": { "id": "byName", "options": "http://romarr:6868/api/health" }, "properties": [{ "id": "displayName", "value": "Romarr" }] },
           { "matcher": { "id": "byName", "options": "http://homarr:7575/api/health/live" }, "properties": [{ "id": "displayName", "value": "Homarr" }] },
           { "matcher": { "id": "byName", "options": "http://dozzle:8080/healthcheck" }, "properties": [{ "id": "displayName", "value": "Dozzle" }] },
-          { "matcher": { "id": "byName", "options": "http://grafana:3000/api/health" }, "properties": [{ "id": "displayName", "value": "Grafana" }] }
+          { "matcher": { "id": "byName", "options": "http://grafana:3000/api/health" }, "properties": [{ "id": "displayName", "value": "Grafana" }] },
+          { "matcher": { "id": "byName", "options": "http://immich_server:2283/api/server/ping" }, "properties": [{ "id": "displayName", "value": "Immich" }] }
         ]
       }
     },
@@ -75,7 +76,8 @@
           { "matcher": { "id": "byName", "options": "http://romarr:6868/api/health" }, "properties": [{ "id": "displayName", "value": "Romarr" }] },
           { "matcher": { "id": "byName", "options": "http://homarr:7575/api/health/live" }, "properties": [{ "id": "displayName", "value": "Homarr" }] },
           { "matcher": { "id": "byName", "options": "http://dozzle:8080/healthcheck" }, "properties": [{ "id": "displayName", "value": "Dozzle" }] },
-          { "matcher": { "id": "byName", "options": "http://grafana:3000/api/health" }, "properties": [{ "id": "displayName", "value": "Grafana" }] }
+          { "matcher": { "id": "byName", "options": "http://grafana:3000/api/health" }, "properties": [{ "id": "displayName", "value": "Grafana" }] },
+          { "matcher": { "id": "byName", "options": "http://immich_server:2283/api/server/ping" }, "properties": [{ "id": "displayName", "value": "Immich" }] }
         ]
       }
     },

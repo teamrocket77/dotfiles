@@ -53,6 +53,8 @@ receivers:
         method: GET
       - endpoint: http://grafana:3000/api/health
         method: GET
+      - endpoint: http://immich_server:2283/api/server/ping
+        method: GET
 
   file_log/caddy:
     include:

@@ -18,6 +18,7 @@ let
     homarr = 7575;
     logs = 8082;
     grafana = 3000;
+    immich = 2283;
   };
   # Owned Tailscale devices allowed to initiate connections to nixos over tailscale0.
   # External shared peers (e.g. sand-01 / 100.112.40.44) are dropped at the host

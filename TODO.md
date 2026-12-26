@@ -29,7 +29,7 @@
 
 ## Photos, Backups & Homelab Nice-to-Haves
 - [ ] Set up automated encrypted off-box backups (`services.restic` to Backblaze B2 / Cloudflare R2) for `*arr`, Jellyfin, Seerr, qBittorrent configs/DBs (and future Immich photos, since `kyogre` is a 2-disk stripe with no redundancy).
-- [ ] Evaluate deploying **Immich** (NVIDIA GPU accelerated, native iOS auto-backup with LAN ↔ Tailscale URL switching, isolated behind Tailscale ACLs + loopback/Caddy).
+- [x] Deploy **Immich** (`docker/immich/` + `modules/features/nixos-immich.nix`, NVIDIA CDI NVENC + CUDA ML, `/kyogre/immich`, loopback `:2283` behind Caddy `http://immich.local` + Tailscale Serve `https://nixos.tail4177bc.ts.net:2283`).
 - [ ] Evaluate lightweight alerts & QoL additions: `ntfy` / Discord push alerts (for `smartd`, ZFS scrub, `rom-scanner`, Sonarr/Radarr/Seerr), **Uptime Kuma**, **Jellystat**, and **AdGuard Home** + Tailscale Split DNS.
 
 ## Remote IRC Bouncer + Local Halloy Client

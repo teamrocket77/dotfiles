@@ -131,6 +131,7 @@ in
         media-host
         observability
         homarr
+        immich
         rex
         antigravity
         nh
