@@ -29,8 +29,9 @@ _: {
           stack_dir="/home/drif/code/services/homepage"
           media_cfg="/home/drif/code/torrenting/media-stack/config"
 
-          install -d -m 0755 -o drif -g users "$stack_dir" "$stack_dir/config"
+          install -d -m 0755 -o drif -g users "$stack_dir" "$stack_dir/config" "$stack_dir/images"
           install -m 0644 -o drif -g users ${../../docker/homepage/docker-compose.yml} "$stack_dir/docker-compose.yml"
+          install -m 0644 -o drif -g users ${../../docker/homepage/images/bg.svg} "$stack_dir/images/bg.svg"
           install -m 0644 -o drif -g users ${../../docker/homepage/config/settings.yaml} "$stack_dir/config/settings.yaml"
           install -m 0644 -o drif -g users ${../../docker/homepage/config/widgets.yaml} "$stack_dir/config/widgets.yaml"
           install -m 0644 -o drif -g users ${../../docker/homepage/config/docker.yaml} "$stack_dir/config/docker.yaml"
@@ -81,6 +82,7 @@ _: {
           chown drif:users "$stack_dir/.env"
 
           docker-compose --project-directory "$stack_dir" up -d --remove-orphans
+          docker restart homepage >/dev/null 2>&1 || true
         '';
       };
     };

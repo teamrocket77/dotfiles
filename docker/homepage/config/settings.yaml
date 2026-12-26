@@ -2,13 +2,20 @@ title: NixOS • kyogre
 favicon: https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/svg/nixos.svg
 theme: dark
 color: slate
-headerStyle: boxedWidgets
-cardBlur: md
+headerStyle: boxed
+cardBlur: xl
 statusStyle: dot
 showStats: true
 useEqualHeights: true
 hideVersion: true
 fiveColumns: false
+
+background:
+  image: /images/bg.svg
+  blur: sm
+  saturate: 115
+  brightness: 90
+  opacity: 95
 
 quicklaunch:
   searchDescriptions: true
