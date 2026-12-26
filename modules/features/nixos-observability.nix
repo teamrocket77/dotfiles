@@ -45,10 +45,12 @@ _: {
         after = [
           "docker.service"
           "network-online.target"
+          "media-stack.service"
         ];
         wants = [
           "docker.service"
           "network-online.target"
+          "media-stack.service"
         ];
         wantedBy = [ "multi-user.target" ];
         path = [
@@ -66,15 +68,21 @@ _: {
 
           install -d -m 0755 -o drif -g users \
             "$stack_dir" \
-            "$stack_dir/grafana/provisioning/datasources"
+            "$stack_dir/grafana/provisioning/datasources" \
+            "$stack_dir/grafana/provisioning/dashboards/json"
 
           install -m 0644 -o drif -g users ${../../docker/observability/docker-compose.yml} "$stack_dir/docker-compose.yml"
           install -m 0644 -o drif -g users ${../../docker/observability/otel-collector.yaml} "$stack_dir/otel-collector.yaml"
           install -m 0644 -o drif -g users ${../../docker/observability/prometheus.yml} "$stack_dir/prometheus.yml"
           install -m 0644 -o drif -g users ${../../docker/observability/loki.yaml} "$stack_dir/loki.yaml"
           install -m 0644 -o drif -g users ${../../docker/observability/grafana/provisioning/datasources/datasources.yaml} "$stack_dir/grafana/provisioning/datasources/datasources.yaml"
+          install -m 0644 -o drif -g users ${../../docker/observability/grafana/provisioning/dashboards/dashboards.yaml} "$stack_dir/grafana/provisioning/dashboards/dashboards.yaml"
+          install -m 0644 -o drif -g users ${../../docker/observability/grafana/provisioning/dashboards/json/nixos-homelab-otel.json} "$stack_dir/grafana/provisioning/dashboards/json/nixos-homelab-otel.json"
+          install -m 0644 -o drif -g users ${../../docker/observability/grafana/provisioning/dashboards/json/nixos-zfs-smart.json} "$stack_dir/grafana/provisioning/dashboards/json/nixos-zfs-smart.json"
+          install -m 0644 -o drif -g users ${../../docker/observability/grafana/provisioning/dashboards/json/nixos-logs.json} "$stack_dir/grafana/provisioning/dashboards/json/nixos-logs.json"
 
           docker-compose --project-directory "$stack_dir" up -d --remove-orphans
+          docker restart otel-collector prometheus >/dev/null 2>&1 || true
         '';
       };
     };

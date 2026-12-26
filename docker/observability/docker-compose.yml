@@ -21,6 +21,7 @@ services:
       - loki
     networks:
       - observability
+      - media-stack_media
 
   prometheus:
     image: prom/prometheus:latest
@@ -85,6 +86,8 @@ services:
 networks:
   observability:
     driver: bridge
+  media-stack_media:
+    external: true
 
 volumes:
   prometheus-data:

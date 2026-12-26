@@ -45,6 +45,7 @@ services:
       start_period: 15s
     networks:
       - dashboard
+      - observability_observability
 
 networks:
   dashboard:

@@ -1,0 +1,177 @@
+{
+  "uid": "nixos-zfs-smart",
+  "title": "ZFS & SMART Storage Health",
+  "tags": ["nixos", "zfs", "smartctl", "storage"],
+  "timezone": "browser",
+  "refresh": "30s",
+  "schemaVersion": 39,
+  "time": { "from": "now-6h", "to": "now" },
+  "panels": [
+    {
+      "id": 1,
+      "type": "stat",
+      "title": "ZFS Pool Health",
+      "gridPos": { "h": 5, "w": 6, "x": 0, "y": 0 },
+      "datasource": { "type": "prometheus", "uid": "PBFA97CFB590B2093" },
+      "targets": [{ "expr": "zfs_pool_health", "legendFormat": "{{pool}}", "refId": "A" }],
+      "fieldConfig": {
+        "defaults": {
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "0": { "text": "ONLINE", "color": "green" },
+                "1": { "text": "DEGRADED", "color": "orange" },
+                "2": { "text": "FAULTED", "color": "red" },
+                "3": { "text": "OFFLINE", "color": "red" },
+                "4": { "text": "UNAVAIL", "color": "red" },
+                "5": { "text": "REMOVED", "color": "red" },
+                "6": { "text": "SUSPENDED", "color": "red" }
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": 2,
+      "type": "gauge",
+      "title": "ZFS Pool Used %",
+      "gridPos": { "h": 5, "w": 6, "x": 6, "y": 0 },
+      "datasource": { "type": "prometheus", "uid": "PBFA97CFB590B2093" },
+      "targets": [{ "expr": "(zfs_pool_allocated_bytes / zfs_pool_size_bytes) * 100", "legendFormat": "{{pool}}", "refId": "A" }],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "min": 0,
+          "max": 100,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "green", "value": null },
+              { "color": "orange", "value": 75 },
+              { "color": "red", "value": 85 }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": 3,
+      "type": "stat",
+      "title": "ZFS Pool Free Space",
+      "gridPos": { "h": 5, "w": 6, "x": 12, "y": 0 },
+      "datasource": { "type": "prometheus", "uid": "PBFA97CFB590B2093" },
+      "targets": [{ "expr": "zfs_pool_free_bytes", "legendFormat": "{{pool}}", "refId": "A" }],
+      "fieldConfig": { "defaults": { "unit": "bytes" } }
+    },
+    {
+      "id": 4,
+      "type": "stat",
+      "title": "ZFS Fragmentation",
+      "gridPos": { "h": 5, "w": 6, "x": 18, "y": 0 },
+      "datasource": { "type": "prometheus", "uid": "PBFA97CFB590B2093" },
+      "targets": [{ "expr": "zfs_pool_fragmentation_ratio * 100", "legendFormat": "{{pool}}", "refId": "A" }],
+      "fieldConfig": { "defaults": { "unit": "percent" } }
+    },
+    {
+      "id": 5,
+      "type": "timeseries",
+      "title": "ZFS Pool Allocation Over Time",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 5 },
+      "datasource": { "type": "prometheus", "uid": "PBFA97CFB590B2093" },
+      "targets": [
+        { "expr": "zfs_pool_allocated_bytes", "legendFormat": "{{pool}} allocated", "refId": "A" },
+        { "expr": "zfs_pool_free_bytes", "legendFormat": "{{pool}} free", "refId": "B" },
+        { "expr": "zfs_pool_size_bytes", "legendFormat": "{{pool}} total", "refId": "C" }
+      ],
+      "fieldConfig": { "defaults": { "unit": "bytes" } }
+    },
+    {
+      "id": 6,
+      "type": "timeseries",
+      "title": "Drive Temperatures (SMART)",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 5 },
+      "datasource": { "type": "prometheus", "uid": "PBFA97CFB590B2093" },
+      "targets": [
+        { "expr": "smartctl_device_temperature{temperature_type=\"current\"}", "legendFormat": "/dev/{{device}}", "refId": "A" }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "celsius",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "green", "value": null },
+              { "color": "orange", "value": 50 },
+              { "color": "red", "value": 60 }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": 7,
+      "type": "stat",
+      "title": "SMART Overall Health",
+      "gridPos": { "h": 5, "w": 8, "x": 0, "y": 13 },
+      "datasource": { "type": "prometheus", "uid": "PBFA97CFB590B2093" },
+      "targets": [{ "expr": "smartctl_device_smart_status", "legendFormat": "/dev/{{device}}", "refId": "A" }],
+      "fieldConfig": {
+        "defaults": {
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "1": { "text": "PASSED", "color": "green" },
+                "0": { "text": "FAILED", "color": "red" }
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": 8,
+      "type": "stat",
+      "title": "Drive Power-On Time",
+      "gridPos": { "h": 5, "w": 8, "x": 8, "y": 13 },
+      "datasource": { "type": "prometheus", "uid": "PBFA97CFB590B2093" },
+      "targets": [{ "expr": "smartctl_device_power_on_seconds_total", "legendFormat": "/dev/{{device}}", "refId": "A" }],
+      "fieldConfig": { "defaults": { "unit": "s" } }
+    },
+    {
+      "id": 9,
+      "type": "stat",
+      "title": "SMART Error Log Count",
+      "gridPos": { "h": 5, "w": 8, "x": 16, "y": 13 },
+      "datasource": { "type": "prometheus", "uid": "PBFA97CFB590B2093" },
+      "targets": [{ "expr": "smartctl_device_error_log_count", "legendFormat": "/dev/{{device}}", "refId": "A" }],
+      "fieldConfig": {
+        "defaults": {
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "green", "value": null },
+              { "color": "red", "value": 1 }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": 10,
+      "type": "timeseries",
+      "title": "Critical SMART Attributes (Raw: Reallocated Sectors / CRC / Uncorrectable)",
+      "gridPos": { "h": 8, "w": 24, "x": 0, "y": 18 },
+      "datasource": { "type": "prometheus", "uid": "PBFA97CFB590B2093" },
+      "targets": [
+        {
+          "expr": "smartctl_device_attribute{attribute_value_type=\"raw\", attribute_name=~\"Reallocated_Sector_Ct|CRC_Error_Count|Uncorrectable_Error_Cnt|Runtime_Bad_Block|ECC_Error_Rate|Wear_Leveling_Count\"}",
+          "legendFormat": "/dev/{{device}} - {{attribute_name}}",
+          "refId": "A"
+        }
+      ]
+    }
+  ]
+}

@@ -1,6 +1,9 @@
 _: {
   flake.modules.nixos.media-host =
     { pkgs, ... }:
+    let
+      mediaStackSrc = ../../docker/media-stack;
+    in
     {
       # Keep host UID/GID 993:993 aligned with PUID/PGID in docker/media-stack/docker-compose.yml
       # so containers share permissions on /kyogre without remapping ownership.
@@ -29,14 +32,14 @@ _: {
           name = "arr-import";
           runtimeInputs = [ pkgs.python3 ];
           text = ''
-            exec python3 ${../../docker/media-stack/arr-import.py} --tag-rules-file ${../../docker/media-stack/jellyfin-tag-rules.json} "$@"
+            exec python3 ${mediaStackSrc}/arr-import.py --tag-rules-file ${mediaStackSrc}/jellyfin-tag-rules.json "$@"
           '';
         })
         (pkgs.writeShellApplication {
           name = "qb-configure";
           runtimeInputs = [ pkgs.python3 ];
           text = ''
-            exec python3 ${../../docker/media-stack/qb-configure.py} --prefs-file ${../../docker/media-stack/qbittorrent-prefs.json} "$@"
+            exec python3 ${mediaStackSrc}/qb-configure.py --prefs-file ${mediaStackSrc}/qbittorrent-prefs.json "$@"
           '';
         })
       ];
@@ -121,7 +124,7 @@ _: {
               Type = "oneshot";
               StateDirectory = "rom-scanner";
               EnvironmentFile = "-/home/drif/code/torrenting/media-stack/romarr.env";
-              ExecStart = "${pkgs.python3}/bin/python3 ${../../docker/media-stack/rom-scanner.py}";
+              ExecStart = "${pkgs.python3}/bin/python3 ${mediaStackSrc}/rom-scanner.py";
             };
           };
 
@@ -136,7 +139,7 @@ _: {
             ];
             serviceConfig = {
               Type = "oneshot";
-              ExecStart = "${pkgs.python3}/bin/python3 ${../../docker/media-stack/arr-import.py} --prune-stalled --stalled-minutes 60 --apply";
+              ExecStart = "${pkgs.python3}/bin/python3 ${mediaStackSrc}/arr-import.py --prune-stalled --stalled-minutes 60 --apply";
             };
           };
 
@@ -151,7 +154,7 @@ _: {
             ];
             serviceConfig = {
               Type = "oneshot";
-              ExecStart = "${pkgs.python3}/bin/python3 ${../../docker/media-stack/arr-import.py} --sync-jellyfin-tags --sync-tags kids,toddler,anime,family-night,mature --tag-rules-file ${../../docker/media-stack/jellyfin-tag-rules.json} --apply";
+              ExecStart = "${pkgs.python3}/bin/python3 ${mediaStackSrc}/arr-import.py --sync-jellyfin-tags --sync-tags kids,toddler,anime,family-night,mature --tag-rules-file ${mediaStackSrc}/jellyfin-tag-rules.json --apply";
             };
           };
         };

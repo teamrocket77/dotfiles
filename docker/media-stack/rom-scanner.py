@@ -13,6 +13,11 @@ import urllib.request
 from datetime import datetime, timezone
 from pathlib import Path
 
+try:
+    import otel_emit
+except ImportError:
+    otel_emit = None
+
 ROM_ROOT = Path(os.environ.get("ROM_ROOT", "/kyogre/roms"))
 STATE_DIR = Path(os.environ.get("STATE_DIR", "/var/lib/rom-scanner"))
 CLAMAV_CONTAINER = os.environ.get("CLAMAV_CONTAINER", "clamav")
@@ -130,6 +135,7 @@ def iter_files(root: Path) -> list[Path]:
 
 
 def main() -> int:
+    started = time.monotonic()
     STATE_DIR.mkdir(parents=True, exist_ok=True)
     state_path = STATE_DIR / "state.json"
     alerts_log = STATE_DIR / "alerts.log"
@@ -226,12 +232,40 @@ def main() -> int:
         **counts,
     }
     write_json_atomic(last_run_path, summary)
-    print(
+    duration = round(time.monotonic() - started, 3)
+    msg = (
         f"rom-scanner: total={counts['total_files']} scanned={counts['scanned']} "
         f"cached={counts['cached']} clamav_skipped_size={counts['clamav_skipped_size']} "
-        f"vt_queries={counts['vt_queries']} alerts={counts['alerts']}",
-        flush=True,
+        f"vt_queries={counts['vt_queries']} alerts={counts['alerts']} duration={duration}s"
     )
+    print(msg, flush=True)
+    if otel_emit is not None:
+        otel_emit.emit_gauges(
+            "rom-scanner",
+            {
+                "rom_scanner_total_files": counts["total_files"],
+                "rom_scanner_scanned_files": counts["scanned"],
+                "rom_scanner_cached_files": counts["cached"],
+                "rom_scanner_vt_queries": counts["vt_queries"],
+                "rom_scanner_alerts": counts["alerts"],
+                "rom_scanner_duration_seconds": duration,
+                "rom_scanner_last_run_timestamp_seconds": time.time(),
+            },
+        )
+        otel_emit.emit_log(
+            "rom-scanner",
+            msg,
+            severity="WARN" if counts["alerts"] > 0 else "INFO",
+            attributes={
+                "total_files": counts["total_files"],
+                "scanned": counts["scanned"],
+                "cached": counts["cached"],
+                "vt_queries": counts["vt_queries"],
+                "alerts": counts["alerts"],
+                "rate_limited": rate_limited,
+                "duration_seconds": duration,
+            },
+        )
     return 0
 
 

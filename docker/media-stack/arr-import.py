@@ -19,6 +19,11 @@ import urllib.request
 from pathlib import Path
 from typing import Any
 
+try:
+    import otel_emit
+except ImportError:
+    otel_emit = None
+
 VIDEO_EXTS = {".mkv", ".mp4", ".avi", ".ts", ".m4v", ".mov", ".wmv"}
 DEFAULT_TAG_RULES_FILE = Path(__file__).resolve().with_name("jellyfin-tag-rules.json")
 RELEASE_NOISE_RE = re.compile(
@@ -1374,6 +1379,7 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def main() -> int:
+    started = time.monotonic()
     args = build_parser().parse_args()
     if args.sonarr_only and args.radarr_only:
         print("Error: --sonarr-only and --radarr-only are mutually exclusive", file=sys.stderr)
@@ -1472,6 +1478,36 @@ def main() -> int:
 
     if not args.apply:
         print("\nDry-run complete. Re-run with --apply to execute changes.")
+
+    if otel_emit is not None:
+        duration = round(time.monotonic() - started, 3)
+        tasks = [
+            name
+            for name, active in (
+                ("queue", run_queue),
+                ("unmapped", run_unmapped),
+                ("clients", run_clients),
+                ("stalled-prune", run_stalled),
+                ("jellyfin-tag-sync", run_jf_tags),
+            )
+            if active
+        ]
+        task_label = ",".join(tasks) or "default"
+        otel_emit.emit_gauges(
+            "arr-import",
+            {
+                "arr_automation_duration_seconds": duration,
+                "arr_automation_exit_code": rc,
+                "arr_automation_last_run_timestamp_seconds": time.time(),
+            },
+            attributes={"task": task_label, "apply": args.apply},
+        )
+        otel_emit.emit_log(
+            "arr-import",
+            f"arr-import ({mode}) tasks={task_label} rc={rc} duration={duration}s",
+            severity="ERROR" if rc != 0 else "INFO",
+            attributes={"task": task_label, "apply": args.apply, "rc": rc, "duration_seconds": duration},
+        )
     return rc
 
 

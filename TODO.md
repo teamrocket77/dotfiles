@@ -17,7 +17,8 @@
   - Docker container metrics (`docker_stats`) and JSON logs (`filelog/docker`)
   - Caddy access logs (`/var/log/caddy/*.log`) and OTLP (`4317`/`4318`)
 - [x] Deploy Prometheus (OTLP receiver, 15d retention), Loki (OTLP endpoint, 14d retention), and Grafana (`http://grafana.local`, port `3000`) with provisioned datasources.
-- [ ] Enable OTel export from Antigravity CLI/SDK if desired, and instrument custom scripts (`docker/media-stack/rom-scanner.py`, `media-stack`).
+- [x] Instrument custom NixOS automation scripts (`docker/media-stack/rom-scanner.py`, `docker/media-stack/arr-import.py` via `otel_emit.py`), add OTel `httpcheck` uptime/latency probes, promote OTel resource attributes in Prometheus, and provision Grafana dashboards declaratively.
+- [ ] Optional: Enable OTel export from Antigravity CLI/SDK if desired.
 
 ## Tailscale Shared-Node Lockdown & Loopback Hardening (after Docker merge + OTel)
 - [x] Bind internal Docker container ports (`homarr` `:7575`, `dozzle` `:8082`, `*arr`, Jellyfin, qBittorrent, Grafana, OTel collector) to `127.0.0.1` instead of `0.0.0.0` so Docker iptables cannot bypass the NixOS firewall, routing all access through Caddy / `tailscale serve`.
