@@ -58,6 +58,7 @@ in
             2049
             8050
             8080
+            8096
             20048
             tailScalePort
           ];
@@ -146,41 +147,59 @@ in
               "http://nixos.local" = {
                 extraConfig = nixosHomeCaddyConfig;
               };
+              "http://192.168.0.194" = {
+                extraConfig = nixosHomeCaddyConfig;
+              };
               "http://nixos.tail4177bc.ts.net" = {
                 extraConfig = nixosHomeCaddyConfig;
+              };
+              # LAN-only Jellyfin port 8096 proxy for TVs/projectors that append :8096
+              # or lack .local mDNS support. Bound strictly to 192.168.0.194 (not tailscale0).
+              "http://:8096" = {
+                extraConfig = ''
+                  bind 192.168.0.194
+                  reverse_proxy http://127.0.0.1:8096
+                '';
               };
             };
         };
       };
 
-      systemd.services = lib.mapAttrs' (
-        name: _port:
-        lib.nameValuePair "avahi-alias-${name}" {
-          description = "Publish ${name}.local via Avahi mDNS";
-          after = [
-            "avahi-daemon.service"
-            "network-online.target"
-          ];
-          wants = [
-            "avahi-daemon.service"
-            "network-online.target"
-          ];
-          partOf = [ "avahi-daemon.service" ];
-          wantedBy = [ "multi-user.target" ];
-          serviceConfig = {
-            Restart = "on-failure";
-            RestartSec = "5s";
+      systemd.services =
+        (lib.mapAttrs' (
+          name: _port:
+          lib.nameValuePair "avahi-alias-${name}" {
+            description = "Publish ${name}.local via Avahi mDNS";
+            after = [
+              "avahi-daemon.service"
+              "network-online.target"
+            ];
+            wants = [
+              "avahi-daemon.service"
+              "network-online.target"
+            ];
+            partOf = [ "avahi-daemon.service" ];
+            wantedBy = [ "multi-user.target" ];
+            serviceConfig = {
+              Restart = "on-failure";
+              RestartSec = "5s";
+            };
+            script = ''
+              IP=$(${pkgs.iproute2}/bin/ip -4 route get 1.1.1.1 | ${pkgs.gawk}/bin/awk '{for (i=1;i<=NF;i++) if ($i=="src") {print $(i+1); exit}}')
+              if [ -z "$IP" ]; then
+                echo "Error: Could not determine primary IPv4 address" >&2
+                exit 1
+              fi
+              exec ${pkgs.avahi}/bin/avahi-publish -a -R "${name}.local" "$IP"
+            '';
+          }
+        ) localServices)
+        // {
+          caddy = {
+            after = [ "network-online.target" ];
+            wants = [ "network-online.target" ];
           };
-          script = ''
-            IP=$(${pkgs.iproute2}/bin/ip -4 route get 1.1.1.1 | ${pkgs.gawk}/bin/awk '{for (i=1;i<=NF;i++) if ($i=="src") {print $(i+1); exit}}')
-            if [ -z "$IP" ]; then
-              echo "Error: Could not determine primary IPv4 address" >&2
-              exit 1
-            fi
-            exec ${pkgs.avahi}/bin/avahi-publish -a -R "${name}.local" "$IP"
-          '';
-        }
-      ) localServices;
+        };
 
       environment.systemPackages = [ pkgs.tailscale ];
     };
