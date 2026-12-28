@@ -917,7 +917,7 @@ def process_queue(
                 import_files.append(
                     {
                         "path": it["path"],
-                        "folderName": it["folderName"],
+                        "folderName": it.get("folderName") or Path(it["path"]).parent.name,
                         "movieId": mid,
                         "quality": it["quality"],
                         "languages": it.get("languages", []),
@@ -934,7 +934,7 @@ def process_queue(
                 import_files.append(
                     {
                         "path": it["path"],
-                        "folderName": it["folderName"],
+                        "folderName": it.get("folderName") or Path(it["path"]).parent.name,
                         "seriesId": series["id"],
                         "episodeIds": [e["id"] for e in episodes],
                         "quality": it["quality"],
@@ -1123,7 +1123,7 @@ def process_unmapped_radarr(
                                 "files": [
                                     {
                                         "path": main_file["path"],
-                                        "folderName": main_file["folderName"],
+                                        "folderName": main_file.get("folderName") or Path(main_file["path"]).parent.name,
                                         "movieId": created["id"],
                                         "quality": qual,
                                         "languages": main_file.get("languages")
