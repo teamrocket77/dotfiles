@@ -576,7 +576,7 @@ def main() -> int:
 
             existing = by_number.get(num)
             want_stream_mode = str(
-                ch_spec.get("stream_mode", defaults.get("stream_mode", "mpegts"))
+                ch_spec.get("stream_mode", defaults.get("stream_mode", "hls"))
             )
             need_create = existing is None
             need_meta_update = False

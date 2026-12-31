@@ -13,7 +13,7 @@ xmltv:
 jellyfin_guide_refresh_hours: 6
 
 defaults:
-  stream_mode: mpegts
+  stream_mode: hls
   guide_minimum_duration_ms: 30000
   subtitles_enabled: false
   include_specials: false
