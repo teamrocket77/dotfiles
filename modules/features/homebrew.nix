@@ -47,6 +47,9 @@
           { name = "1password-cli"; }
           { name = "rex-app"; }
           { name = "moonfin"; }
+          { name = "kitty"; }
+          { name = "firefox"; }
+          { name = "dotnet-sdk"; }
         ];
       };
     };
