@@ -41,5 +41,18 @@ in
     nixpkgs.overlays = [ ];
   };
 
-  flake.modules.nixos.nix = sharedNix;
+  flake.modules.nixos.nix = {
+    imports = [ sharedNix ];
+
+    nix = {
+      optimise = {
+        automatic = true;
+        dates = [ "monthly" ];
+      };
+      settings = {
+        min-free = 5 * 1024 * 1024 * 1024;
+        max-free = 10 * 1024 * 1024 * 1024;
+      };
+    };
+  };
 }

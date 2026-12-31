@@ -45,6 +45,12 @@ let
           "zfs"
         ];
         kernelModules = [ "kvm-intel" ];
+        kernelParams = [
+          # Cap ZFS ARC at 12 GiB so heavy /kyogre reads do not push containers into swap
+          "zfs.zfs_arc_max=12884901888"
+          # Keep at least 2 GiB free headroom before ARC grows
+          "zfs.zfs_arc_sys_free=2147483648"
+        ];
       };
 
       fileSystems."/" = {
@@ -119,6 +125,10 @@ let
           '';
         in
         {
+          journald.extraConfig = ''
+            SystemMaxUse=500M
+            MaxRetentionSec=1month
+          '';
           xserver.videoDrivers = [ "nvidia" ];
           smartd = {
             enable = true;
