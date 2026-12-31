@@ -82,6 +82,9 @@
       "TV-14",
       "TV-MA"
     ],
+    "exclude_titles": [
+      "Aaahh!!! Real Monsters"
+    ],
     "exclude_tag": "no-toddler"
   },
   "anime": {
@@ -157,5 +160,117 @@
       "TV-MA"
     ],
     "exclude_tag": "no-mature"
+  },
+  "adult-animation": {
+    "types": [
+      "Series"
+    ],
+    "require_any_genre": [
+      "Animation"
+    ],
+    "allowed_ratings": [
+      "TV-14",
+      "TV-MA",
+      "TV-PG"
+    ],
+    "exclude_tags": [
+      "anime",
+      "kids",
+      "toddler"
+    ],
+    "exclude_tag": "no-adult-animation"
+  },
+  "crime-tv": {
+    "types": [
+      "Series"
+    ],
+    "require_any_genre": [
+      "Crime"
+    ],
+    "exclude_tags": [
+      "anime",
+      "kids",
+      "toddler"
+    ],
+    "exclude_tag": "no-crime-tv"
+  },
+  "scifi-tv": {
+    "types": [
+      "Series"
+    ],
+    "require_any_genre": [
+      "Sci-Fi & Fantasy",
+      "Science Fiction"
+    ],
+    "exclude_tags": [
+      "anime",
+      "kids",
+      "toddler",
+      "adult-animation"
+    ],
+    "exclude_tag": "no-scifi-tv"
+  },
+  "sitcom": {
+    "types": [
+      "Series"
+    ],
+    "require_any_genre": [
+      "Comedy"
+    ],
+    "exclude_genres": [
+      "Animation",
+      "Kids"
+    ],
+    "exclude_tags": [
+      "kids",
+      "toddler",
+      "anime"
+    ],
+    "exclude_tag": "no-sitcom"
+  },
+  "action-movies": {
+    "types": [
+      "Movie"
+    ],
+    "require_any_genre": [
+      "Action"
+    ],
+    "exclude_tags": [
+      "family-night",
+      "toddler"
+    ],
+    "exclude_tag": "no-action-movies"
+  },
+  "scifi-movies": {
+    "types": [
+      "Movie"
+    ],
+    "require_any_genre": [
+      "Science Fiction"
+    ],
+    "exclude_tags": [
+      "toddler"
+    ],
+    "exclude_tag": "no-scifi-movies"
+  },
+  "horror": {
+    "types": [
+      "Movie"
+    ],
+    "require_any_genre": [
+      "Horror"
+    ],
+    "exclude_tag": "no-horror"
+  },
+  "throwback-movies": {
+    "types": [
+      "Movie"
+    ],
+    "min_year": 1990,
+    "max_year": 2009,
+    "exclude_tags": [
+      "toddler"
+    ],
+    "exclude_tag": "no-throwback-movies"
   }
 }

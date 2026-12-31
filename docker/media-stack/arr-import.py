@@ -225,7 +225,7 @@ class JellyfinClient:
             {
                 "IncludeItemTypes": "Series,Movie",
                 "Recursive": "true",
-                "Fields": "ProviderIds,Tags,Path,Studios,Genres,OfficialRating",
+                "Fields": "ProviderIds,Tags,Path,Studios,Genres,OfficialRating,ProductionYear",
             },
         )
         return list((resp or {}).get("Items") or [])
@@ -468,13 +468,39 @@ def matches_tag_rule(
     if exclude_tag and exclude_tag in existing_tags:
         return False
 
+    exclude_tags = {str(t).strip().lower() for t in (rule.get("exclude_tags") or []) if str(t).strip()}
+    if exclude_tags and (existing_tags & exclude_tags):
+        return False
+
+    exclude_titles = {str(t).strip().lower() for t in (rule.get("exclude_titles") or []) if str(t).strip()}
+    item_name = str(item.get("Name") or "").strip().lower()
+    if exclude_titles and item_name in exclude_titles:
+        return False
+
     rule_types = {str(t) for t in (rule.get("types") or [])}
     if rule_types and str(item.get("Type") or "") not in rule_types:
         return False
 
+    min_year = rule.get("min_year")
+    max_year = rule.get("max_year")
+    if min_year is not None or max_year is not None:
+        year = item.get("ProductionYear")
+        if not isinstance(year, int):
+            return False
+        if min_year is not None and year < int(min_year):
+            return False
+        if max_year is not None and year > int(max_year):
+            return False
+
     rating = str(item.get("OfficialRating") or "").upper().strip()
     blocked = {str(r).upper() for r in (rule.get("blocked_ratings") or [])}
     if rating and rating in blocked:
+        return False
+
+    genres = {str(g) for g in (item.get("Genres") or [])}
+    genres_l = {g.lower() for g in genres}
+    exclude_genres = {str(g).strip().lower() for g in (rule.get("exclude_genres") or []) if str(g).strip()}
+    if exclude_genres and (genres_l & exclude_genres):
         return False
 
     # Optional Sonarr seriesType match (e.g. seriesType == "anime")
@@ -492,7 +518,6 @@ def matches_tag_rule(
     if rating and rating in always_ratings:
         return True
 
-    genres = {str(g) for g in (item.get("Genres") or [])}
     genre_ratings = rule.get("genre_ratings") or {}
     gr_ratings = {str(r).upper() for r in (genre_ratings.get("ratings") or [])}
     gr_genres = {str(g) for g in (genre_ratings.get("require_any_genre") or [])}
@@ -503,16 +528,24 @@ def matches_tag_rule(
     if req_genres and not (genres & req_genres):
         return False
 
+    allowed = {str(r).upper() for r in (rule.get("allowed_ratings") or [])}
     studios = " | ".join(str(s.get("Name") or "") for s in (item.get("Studios") or [])).lower()
     rule_studios = [str(s).lower() for s in (rule.get("studios") or []) if str(s).strip()]
-    studio_hit = bool(rule_studios) and any(tok in studios for tok in rule_studios)
-    if not studio_hit:
-        return False
+    if rule_studios:
+        studio_hit = any(tok in studios for tok in rule_studios)
+        if not studio_hit:
+            return False
+        if rating:
+            return not allowed or rating in allowed
+        return True if req_genres else bool(genres & {"Animation", "Family"})
 
-    allowed = {str(r).upper() for r in (rule.get("allowed_ratings") or [])}
-    if rating:
-        return not allowed or rating in allowed
-    return True if req_genres else bool(genres & {"Animation", "Family"})
+    # Genre/year-only rules (no studio list required)
+    if req_genres or min_year is not None or max_year is not None:
+        if allowed:
+            return bool(rating and rating in allowed)
+        return True
+
+    return False
 
 
 def sync_jellyfin_tags(

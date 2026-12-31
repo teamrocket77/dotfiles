@@ -1,0 +1,107 @@
+# Declarative Tunarr channel definitions synced daily at 4:00 AM by tunarr-sync.
+# Existing manual channels not listed here (e.g. Ch 1 Grey's Anatomy, Ch 2 SVU)
+# are left untouched.
+#
+# Run dry-run: tunarr-sync
+# Apply now:   tunarr-sync --apply
+# Force reshuffle all managed channels: tunarr-sync --apply --force
+
+xmltv:
+  programming_hours: 48
+  refresh_hours: 4
+
+jellyfin_guide_refresh_hours: 6
+
+defaults:
+  stream_mode: mpegts
+  guide_minimum_duration_ms: 30000
+  subtitles_enabled: false
+  include_specials: false
+
+channels:
+  - number: 3
+    name: Toddler TV
+    group: Kids
+    types: [Series]
+    tags: [toddler]
+    exclude_titles:
+      - "Aaahh!!! Real Monsters"
+    order: cyclical_shuffle
+
+  - number: 4
+    name: 90s & 2000s Cartoons
+    group: Kids
+    types: [Series]
+    tags: [kids]
+    exclude_tags: [toddler]
+    order: cyclical_shuffle
+
+  - number: 5
+    name: Family Movie Night
+    group: Movies
+    types: [Movie]
+    tags: [family-night]
+    order: shuffle
+
+  - number: 6
+    name: Adult Animation
+    group: Animation
+    types: [Series]
+    tags: [adult-animation]
+    order: cyclical_shuffle
+
+  - number: 7
+    name: Toonami / Anime
+    group: Anime
+    types: [Series]
+    tags: [anime]
+    order: cyclical_shuffle
+
+  - number: 8
+    name: Crime TV
+    group: Drama
+    types: [Series]
+    tags: [crime-tv]
+    order: cyclical_shuffle
+
+  - number: 9
+    name: Sci-Fi & Fantasy TV
+    group: Sci-Fi
+    types: [Series]
+    tags: [scifi-tv]
+    order: cyclical_shuffle
+
+  - number: 10
+    name: Sitcoms & Comedy
+    group: Comedy
+    types: [Series]
+    tags: [sitcom]
+    order: cyclical_shuffle
+
+  - number: 11
+    name: Action Movies
+    group: Movies
+    types: [Movie]
+    tags: [action-movies]
+    order: shuffle
+
+  - number: 12
+    name: Sci-Fi Movies
+    group: Movies
+    types: [Movie]
+    tags: [scifi-movies]
+    order: shuffle
+
+  - number: 13
+    name: Horror Movies
+    group: Movies
+    types: [Movie]
+    tags: [horror]
+    order: shuffle
+
+  - number: 14
+    name: Throwback 90s & 2000s
+    group: Movies
+    types: [Movie]
+    tags: [throwback-movies]
+    order: shuffle
