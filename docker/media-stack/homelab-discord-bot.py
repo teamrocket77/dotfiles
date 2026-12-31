@@ -202,6 +202,58 @@ def replace_sonarr_episode(series_id: int, episode_id: int) -> str:
     return f"Sonarr **{label}**: blocklisted={blocklisted}, file_deleted={deleted}, fresh search triggered."
 
 
+RELEASE_NOISE_RE = re.compile(
+    r"(?:\b(?:1080p|720p|2160p|480p|4k|uhd|hdr|bluray|blu-ray|bdrip|brrip|"
+    r"web-dl|webdl|webrip|web|dvdrip|hdtv|remux|remastered|proper|repack|"
+    r"extended|theatrical|unrated|criterion|x264|x265|h\.?264|h\.?265|hevc|"
+    r"xvid|av1|10bit|aac|ac3|eac3|ddp|dd|dts|flac|5\.1|2\.0|6ch|hard\s*subbed|"
+    r"eng|ita|kor|multi|multisub|dual)\b)",
+    re.IGNORECASE,
+)
+
+
+def _normalize_title(text: str) -> str:
+    cleaned = text.lower().replace("&", " and ")
+    cleaned = re.sub(r"[^a-z0-9]+", " ", cleaned)
+    return " ".join(cleaned.split())
+
+
+def _parse_movie_query(filename: str) -> tuple[str, int | None]:
+    name = Path(filename).stem
+    name = re.sub(r"\[[^\]]*\]", " ", name)
+    year: int | None = None
+    ym = re.search(r"(?:^|[\s.(\-_])(19\d{2}|20[0-3]\d)(?:$|[\s.)\-_])", name)
+    if ym:
+        year = int(ym.group(1))
+        name = name[: ym.start()]
+    name = re.sub(r"\([^)]*\)", " ", name)
+    name = re.sub(r"[._]+", " ", name)
+    noise = RELEASE_NOISE_RE.search(name)
+    if noise:
+        name = name[: noise.start()]
+    return re.sub(r"\s+", " ", name).strip(" -_"), year
+
+
+def _pick_movie_match(candidates: list[dict[str, Any]], query: str, year: int | None) -> dict[str, Any] | None:
+    norm_q = _normalize_title(query)
+    if not norm_q:
+        return None
+    best: tuple[int, dict[str, Any]] | None = None
+    for item in candidates:
+        titles = [item.get("title", ""), item.get("originalTitle", "")]
+        for alt in item.get("alternateTitles") or []:
+            if isinstance(alt, dict) and alt.get("title"):
+                titles.append(alt["title"])
+        norm_titles = {_normalize_title(t) for t in titles if t}
+        item_year = item.get("year")
+        year_ok = year is None or (item_year is not None and abs(int(item_year) - year) <= 1)
+        if norm_q in norm_titles and year_ok:
+            score = 100 + (10 if year is not None and item_year == year else 0)
+            if best is None or score > best[0]:
+                best = (score, item)
+    return best[1] if best else None
+
+
 def replace_by_file_path(tdarr_path: str) -> str:
     host_path = to_host_path(tdarr_path)
     if host_path.startswith("/kyogre/movies/"):
@@ -214,6 +266,49 @@ def replace_by_file_path(tdarr_path: str) -> str:
                 m.get("path") and host_path.startswith(str(m["path"]).rstrip("/") + "/")
             ):
                 return replace_radarr_movie(int(m["id"]))
+
+        # Fallback for loose/unmapped movie files directly inside /kyogre/movies
+        query, year = _parse_movie_query(Path(host_path).name)
+        if query:
+            existing = _pick_movie_match(movies, query, year)
+            if existing:
+                orphan_deleted = False
+                p = Path(host_path)
+                if p.is_file():
+                    p.unlink()
+                    orphan_deleted = True
+                msg = replace_radarr_movie(int(existing["id"]))
+                return f"{msg} (removed loose file={orphan_deleted})"
+
+            term = urllib.parse.quote(f"{query} {year}" if year else query)
+            results = http_json(f"{RADARR_URL}/api/v3/movie/lookup?term={term}", headers=hdrs) or []
+            match = _pick_movie_match(results[:10], query, year)
+            if match:
+                profiles = http_json(f"{RADARR_URL}/api/v3/qualityprofile", headers=hdrs) or []
+                prof = next(
+                    (p for p in profiles if str(p.get("name", "")).lower() == "hd bluray + web"),
+                    profiles[0] if profiles else None,
+                )
+                if not prof:
+                    raise RuntimeError("No Radarr quality profile available")
+                tmdb_id = match["tmdbId"]
+                payload = http_json(f"{RADARR_URL}/api/v3/movie/lookup/tmdb?tmdbId={tmdb_id}", headers=hdrs)
+                payload["qualityProfileId"] = int(prof["id"])
+                payload["rootFolderPath"] = "/kyogre/movies"
+                payload["monitored"] = True
+                payload["minimumAvailability"] = "released"
+                payload["addOptions"] = {"searchForMovie": True}
+                created = http_json(f"{RADARR_URL}/api/v3/movie", method="POST", body=payload, headers=hdrs)
+                orphan_deleted = False
+                p = Path(host_path)
+                if p.is_file():
+                    p.unlink()
+                    orphan_deleted = True
+                return (
+                    f"Radarr **{created.get('title')} ({created.get('year')})**: "
+                    f"added & monitored, loose_file_deleted={orphan_deleted}, fresh search triggered."
+                )
+
         raise RuntimeError(f"No matching Radarr movie found for `{host_path}`")
 
     if host_path.startswith("/kyogre/shows/"):

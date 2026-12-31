@@ -54,7 +54,7 @@ services:
       PGID: 993
       TZ: America/Los_Angeles
       NVIDIA_VISIBLE_DEVICES: all
-      NVIDIA_DRIVER_DEVICES: all
+      NVIDIA_DRIVER_CAPABILITIES: compute,video,utility
       JELLYFIN_PublishedServerUrl: 192.168.0.194
     volumes:
       - ../jellyfin/alt_config:/config:rw
@@ -79,7 +79,7 @@ services:
       - media
 
   tunarr:
-    image: ghcr.io/chrisbenincasa/tunarr:latest-nvidia
+    image: ghcr.io/chrisbenincasa/tunarr:latest
     container_name: tunarr
     restart: unless-stopped
     ports:
@@ -399,6 +399,129 @@ services:
       timeout: 10s
       retries: 3
       start_period: 6m
+    networks:
+      - media
+
+  suggestarr:
+    image: ghcr.io/giuseppe99barchetta/suggestarr:latest
+    container_name: suggestarr
+    restart: unless-stopped
+    environment:
+      TZ: America/Los_Angeles
+      LOG_LEVEL: info
+      SUGGESTARR_PORT: "5000"
+    volumes:
+      - ${CONFIG_DIR:-./config}/suggestarr:/app/config/config_files
+    ports:
+      - "127.0.0.1:5000:5000"
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          "curl -sf http://localhost:5000/ >/dev/null 2>&1 || wget -qO- http://localhost:5000/ >/dev/null 2>&1 || exit 1",
+        ]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
+    networks:
+      - media
+
+  notifiarr:
+    image: golift/notifiarr:latest
+    container_name: notifiarr
+    hostname: notifiarr
+    restart: unless-stopped
+    environment:
+      TZ: America/Los_Angeles
+    env_file:
+      - path: ./notifiarr.env
+        required: false
+    volumes:
+      - ${CONFIG_DIR:-./config}/notifiarr:/config
+      - /etc/machine-id:/etc/machine-id:ro
+    ports:
+      - "127.0.0.1:5454:5454"
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          "curl -sf http://localhost:5454/api/version >/dev/null 2>&1 || wget -qO- http://localhost:5454/api/version >/dev/null 2>&1 || exit 1",
+        ]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 20s
+    networks:
+      - media
+
+  doplarr:
+    image: lscr.io/linuxserver/doplarr:latest
+    container_name: doplarr
+    restart: unless-stopped
+    environment:
+      PUID: 993
+      PGID: 993
+      TZ: America/Los_Angeles
+      OVERSEERR__URL: http://seerr:5055
+      PARTIAL_SEASONS: "true"
+      LOG_LEVEL: ":info"
+    env_file:
+      - path: ./doplarr.env
+        required: false
+    networks:
+      - media
+
+  slskd:
+    image: slskd/slskd:latest
+    container_name: slskd
+    hostname: slskd
+    user: "993:993"
+    restart: unless-stopped
+    environment:
+      TZ: America/Los_Angeles
+      SLSKD_REMOTE_CONFIGURATION: "true"
+      SLSKD_DOWNLOADS_DIR: /kyogre/downloads/slskd
+      SLSKD_SHARED_DIR: /kyogre/music
+    env_file:
+      - path: ./slskd.env
+        required: false
+    volumes:
+      - ${CONFIG_DIR:-./config}/slskd:/app
+      - /kyogre/downloads/slskd:/kyogre/downloads/slskd
+      - /kyogre/music:/kyogre/music:ro
+    ports:
+      - "127.0.0.1:5030:5030"
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          "curl -sf http://localhost:5030/health >/dev/null 2>&1 || wget -qO- http://localhost:5030/health >/dev/null 2>&1 || exit 1",
+        ]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
+    networks:
+      - media
+
+  soularr:
+    image: mrusse08/soularr:latest
+    container_name: soularr
+    hostname: soularr
+    user: "993:993"
+    restart: unless-stopped
+    depends_on:
+      lidarr:
+        condition: service_started
+      slskd:
+        condition: service_started
+    environment:
+      TZ: America/Los_Angeles
+      SCRIPT_INTERVAL: "300"
+    volumes:
+      - ${CONFIG_DIR:-./config}/soularr:/data
+      - /kyogre/downloads/slskd:/kyogre/downloads/slskd
     networks:
       - media
 

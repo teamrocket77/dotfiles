@@ -16,6 +16,9 @@ let
     lounge = 9000;
     bazarr = 6767;
     romarr = 6868;
+    suggestarr = 5000;
+    notifiarr = 5454;
+    slskd = 5030;
     home = 7575;
     homarr = 7575;
     logs = 8082;
