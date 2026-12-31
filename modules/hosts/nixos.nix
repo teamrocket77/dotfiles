@@ -66,25 +66,82 @@ let
       ];
 
       hardware.cpu.intel.updateMicrocode = lib.mkDefault config.hardware.enableRedistributableFirmware;
-      services = {
-        xserver.videoDrivers = [ "nvidia" ];
-        smartd = {
-          enable = true;
-          autodetect = true;
-          # Monitor all attributes; short self-test Sun 02:00, long self-test 1st of month 03:00
-          defaults.autodetected = "-a -o on -S on -s (S/../../7/02|L/../01/./03)";
-        };
-        zfs = {
-          autoScrub = {
+      services =
+        let
+          smartdDiscordNotify = pkgs.writeShellScript "smartd-discord-notify" ''
+            set -euo pipefail
+            ENV_FILE="/home/drif/code/torrenting/media-stack/discord-bot.env"
+            if [ ! -r "$ENV_FILE" ]; then
+              echo "smartd-discord-notify: missing $ENV_FILE" >&2
+              exit 0
+            fi
+            set -a
+            # shellcheck disable=SC1090
+            source "$ENV_FILE"
+            set +a
+            BODY=$(cat || true)
+            export SMARTD_STDIN_BODY="$BODY"
+            exec ${pkgs.python3}/bin/python3 - <<'PY'
+            import json, os, urllib.request
+
+            token = os.environ.get("DISCORD_BOT_TOKEN", "").strip()
+            channel = os.environ.get("DISCORD_CHANNEL_ID", "").strip()
+            if not token or not channel:
+                raise SystemExit(0)
+
+            device = os.environ.get("SMARTD_DEVICESTRING") or os.environ.get("SMARTD_DEVICE") or "unknown"
+            failtype = os.environ.get("SMARTD_FAILTYPE") or "SMART Event"
+            msg = os.environ.get("SMARTD_MESSAGE") or os.environ.get("SMARTD_FULLMESSAGE") or os.environ.get("SMARTD_STDIN_BODY") or "SMART alert triggered"
+            is_test = failtype.lower() == "emailtest"
+
+            embed = {
+                "title": f"{'🧪 SMARTd Test Alert' if is_test else '🚨 SMARTd Drive Alert'}: {device}",
+                "description": msg[:3900],
+                "color": 0x3498DB if is_test else 0xE74C3C,
+                "fields": [
+                    {"name": "Event Type", "value": f"`{failtype}`", "inline": True},
+                    {"name": "Host", "value": "`nixos`", "inline": True},
+                ],
+                "footer": {"text": "smartd · Samsung 870 EVO / NVMe Monitor"},
+            }
+            req = urllib.request.Request(
+                f"https://discord.com/api/v10/channels/{channel}/messages",
+                data=json.dumps({"embeds": [embed]}).encode("utf-8"),
+                headers={
+                    "Authorization": f"Bot {token}",
+                    "Content-Type": "application/json",
+                    "User-Agent": "HomelabSmartd (https://local, 1.0)",
+                },
+                method="POST",
+            )
+            urllib.request.urlopen(req, timeout=15).read()
+            PY
+          '';
+        in
+        {
+          xserver.videoDrivers = [ "nvidia" ];
+          smartd = {
             enable = true;
-            interval = "Sun, 04:00";
+            autodetect = true;
+            # Monitor all attributes + temp (-W diff,info,crit); short self-test Sun 02:00, long self-test 1st of month 03:00
+            defaults.autodetected = "-a -o on -S on -W 4,55,65 -s (S/../../7/02|L/../01/./03)";
+            notifications.mail = {
+              enable = true;
+              recipient = "discord";
+              mailer = "${smartdDiscordNotify}";
+            };
           };
-          trim = {
-            enable = true;
-            interval = "Mon, 03:00";
+          zfs = {
+            autoScrub = {
+              enable = true;
+              interval = "Sun, 04:00";
+            };
+            trim = {
+              enable = true;
+              interval = "Mon, 03:00";
+            };
           };
         };
-      };
 
       hardware = {
         graphics = {

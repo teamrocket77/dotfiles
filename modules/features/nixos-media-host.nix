@@ -87,8 +87,13 @@ _: {
             script = ''
               set -euo pipefail
               stack_dir="/home/drif/code/torrenting/media-stack"
-              mkdir -p "$stack_dir/config/recyclarr"
-              install -d -m 0755 -o 993 -g 993 "$stack_dir/config/romarr"
+              mkdir -p "$stack_dir/config/recyclarr" "$stack_dir/config/tunarr"
+              install -d -m 0755 -o 993 -g 993 \
+                "$stack_dir/config/romarr" \
+                "$stack_dir/config/tdarr/server" \
+                "$stack_dir/config/tdarr/configs" \
+                "$stack_dir/config/tdarr/logs" \
+                "$stack_dir/config/tdarr/cache"
               install -d -m 0775 -o 993 -g 993 /kyogre/roms
               install -d -m 0755 -o drif -g users /home/drif/code/torrenting/wg-bitorrent/gluetun/auth
               install -m 0644 -o drif -g users ${../../docker/media-stack/gluetun-auth.toml} /home/drif/code/torrenting/wg-bitorrent/gluetun/auth/config.toml
@@ -146,7 +151,7 @@ _: {
           };
 
           jellyfin-tag-sync = {
-            description = "Sync kids tags from qBittorrent and Sonarr/Radarr into Jellyfin";
+            description = "Sync kids tags and auto-replace Jellyfin broken-tagged media via Sonarr/Radarr";
             after = [
               "docker.service"
               "media-stack.service"
@@ -156,29 +161,55 @@ _: {
             ];
             serviceConfig = {
               Type = "oneshot";
-              ExecStart = "${pkgs.python3}/bin/python3 ${mediaStackSrc}/arr-import.py --sync-jellyfin-tags --sync-tags kids,toddler,anime,family-night,mature --tag-rules-file ${mediaStackSrc}/jellyfin-tag-rules.json --apply";
+              ExecStart = "${pkgs.python3}/bin/python3 ${mediaStackSrc}/arr-import.py --sync-jellyfin-tags --replace-broken --sync-tags kids,toddler,anime,family-night,mature --tag-rules-file ${mediaStackSrc}/jellyfin-tag-rules.json --apply";
+            };
+          };
+
+          homelab-discord-bot = {
+            description = "Interactive Discord bot for Tdarr health-check alerts and homelab control";
+            after = [
+              "network-online.target"
+              "docker.service"
+              "media-stack.service"
+            ];
+            wants = [
+              "network-online.target"
+              "docker.service"
+            ];
+            wantedBy = [ "multi-user.target" ];
+            path = [
+              pkgs.docker
+              pkgs.smartmontools
+              pkgs.zfs
+            ];
+            serviceConfig = {
+              Restart = "always";
+              RestartSec = "10s";
+              StateDirectory = "homelab-discord-bot";
+              EnvironmentFile = "/home/drif/code/torrenting/media-stack/discord-bot.env";
+              ExecStart = "${
+                pkgs.python3.withPackages (ps: [ ps.discordpy ])
+              }/bin/python3 ${mediaStackSrc}/homelab-discord-bot.py";
             };
           };
         };
 
         timers = {
           rom-scanner = {
-            description = "Periodic ClamAV + VirusTotal scan of /kyogre/roms";
+            description = "Off-hours ClamAV + VirusTotal scan of /kyogre/roms (12 AM - 5 PM)";
             wantedBy = [ "timers.target" ];
             timerConfig = {
-              OnBootSec = "5m";
-              OnUnitActiveSec = "30m";
-              Persistent = true;
+              OnCalendar = "00..16:00/30";
+              Persistent = false;
             };
           };
 
           arr-stalled-prune = {
-            description = "Periodic stalled torrent stop/tag + Sonarr/Radarr blocklist & re-search";
+            description = "Off-hours stalled torrent stop/tag + Sonarr/Radarr blocklist & re-search (12 AM - 5 PM)";
             wantedBy = [ "timers.target" ];
             timerConfig = {
-              OnBootSec = "10m";
-              OnUnitActiveSec = "30m";
-              Persistent = true;
+              OnCalendar = "00..16:00/30";
+              Persistent = false;
             };
           };
 
