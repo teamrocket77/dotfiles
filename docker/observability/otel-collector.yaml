@@ -49,6 +49,12 @@ receivers:
         method: GET
       - endpoint: http://romarr:6868/api/health
         method: GET
+      - endpoint: http://suggestarr:5000/
+        method: GET
+      - endpoint: http://notifiarr:5454/api/version
+        method: GET
+      - endpoint: http://slskd:5030/health
+        method: GET
       - endpoint: http://gluetun:8081/
         method: GET
       - endpoint: http://homarr:7575/api/health/live
@@ -83,6 +89,35 @@ receivers:
       - type: add
         field: resource["service.name"]
         value: docker
+
+  file_log/jellyfin:
+    include:
+      - /var/log/jellyfin/log_*.log
+    start_at: end
+    include_file_name: true
+    multiline:
+      line_start_pattern: '^\[\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}\.\d{3} [+-]\d{2}:\d{2}\]'
+    operators:
+      - type: regex_parser
+        if: 'body matches "^\\[\\d{4}-\\d{2}-\\d{2}"'
+        regex: '^(?s)\[(?P<ts>\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}\.\d{3} [+-]\d{2}:\d{2})\] \[(?P<level>[A-Z]{3})\] \[(?P<thread>\d+)\] (?P<logger>[^:]+): (?P<msg>.*)$'
+        timestamp:
+          parse_from: attributes.ts
+          layout_type: gotime
+          layout: "2006-01-02 15:04:05.000 -07:00"
+        severity:
+          parse_from: attributes.level
+          mapping:
+            debug:
+              - VRB
+              - DBG
+            info: INF
+            warn: WRN
+            error: ERR
+            fatal: FTL
+      - type: add
+        field: resource["service.name"]
+        value: jellyfin
 
 processors:
   memory_limiter:
@@ -132,6 +167,7 @@ service:
         - otlp
         - file_log/caddy
         - file_log/docker
+        - file_log/jellyfin
       processors:
         - memory_limiter
         - resource/host

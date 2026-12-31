@@ -16,6 +16,7 @@ services:
       - /var/run/docker.sock:/var/run/docker.sock:ro
       - /var/lib/docker/containers:/var/lib/docker/containers:ro
       - /var/log/caddy:/var/log/caddy:ro
+      - /home/drif/code/torrenting/jellyfin/alt_config/log:/var/log/jellyfin:ro
     depends_on:
       - prometheus
       - loki

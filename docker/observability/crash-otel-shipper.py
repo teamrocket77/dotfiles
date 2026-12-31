@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import signal
 import subprocess
 import sys
@@ -12,6 +13,66 @@ import threading
 import time
 import urllib.request
 from typing import Any
+
+# Harmless ffmpeg subtitle-extraction banner/progress lines written to Jellyfin stderr
+JELLYFIN_FFMPEG_NOISE_RE = re.compile(
+    r"^(?:"
+    r"ffmpeg version |"
+    r"\s+built with |"
+    r"\s+configuration: |"
+    r"\s+lib(?:av|sw|post)\w+\s+|"
+    r"(?:Input|Output) #\d+, |"
+    r"\s+Metadata:|"
+    r"\s+Duration: |"
+    r"\s+Stream #\d+:\d+|"
+    r"Stream mapping:|"
+    r"\s+encoder\s*:|"
+    r"\s+(?:DURATION|ENCODER|BPS|NUMBER_OF_FRAMES|NUMBER_OF_BYTES|_STATISTICS_|title)\s*:|"
+    r"Press \[q\] to stop|"
+    r"size=\s*\d+|"
+    r"\[out#\d+/"
+    r")"
+)
+
+
+ROMARR_LEVEL_RE = re.compile(
+    r"^\d{4}-\d{2}-\d{2}\s+\d{2}:\d{2}:\d{2},\d+\s+(DEBUG|INFO|WARNING|ERROR|CRITICAL)\s+"
+)
+ROMARR_HEALTH_OK_RE = re.compile(r'"GET /api/health HTTP/1\.[01]"\s+200\b')
+ROMARR_SEVERITY_MAP: dict[str, tuple[int, str]] = {
+    "DEBUG": (5, "DEBUG"),
+    "INFO": (9, "INFO"),
+    "WARNING": (13, "WARN"),
+    "ERROR": (17, "ERROR"),
+    "CRITICAL": (21, "FATAL"),
+}
+
+
+def is_benign_container_stderr(cname: str, msg: str) -> bool:
+    """Filter routine INFO/DEBUG/LOG messages written to stderr by containers.
+
+    Docker's journald log driver assigns syslog priority 3 (err) to all
+    container stderr regardless of the application's actual log level.
+    """
+    if cname == "loki":
+        return "level=info" in msg or "level=debug" in msg
+    if cname == "otel-collector":
+        return "\tinfo\t" in msg or "\tdebug\t" in msg
+    if cname == "prometheus":
+        return "level=INFO" in msg or "level=DEBUG" in msg
+    if cname == "romarr":
+        return (
+            " INFO " in msg
+            or " DEBUG " in msg
+            or msg.startswith("ROMarr: starting as ")
+        )
+    if cname == "bazarr":
+        return " :  INFO " in msg or " :  DEBUG " in msg
+    if cname == "immich_postgres":
+        return "] LOG:  " in msg
+    if cname == "jellyfin":
+        return bool(JELLYFIN_FFMPEG_NOISE_RE.search(msg))
+    return False
 
 OTLP_ENDPOINT = os.environ.get("OTLP_ENDPOINT", "http://127.0.0.1:4318").rstrip("/")
 HOST_NAME = os.environ.get("HOST_NAME", "nixos")
@@ -114,10 +175,13 @@ def journal_tailer() -> None:
                 if not msg:
                     continue
 
-                # Avoid feedback loop from our own stderr warnings
+                # Avoid feedback loop from our own stderr warnings and routine INFO/LOG stderr lines
                 unit = str(entry.get("_SYSTEMD_UNIT") or "")
                 ident = str(entry.get("SYSLOG_IDENTIFIER") or "")
+                cname = str(entry.get("CONTAINER_NAME") or "")
                 if "crash-otel-shipper" in unit or "crash-otel-shipper" in ident:
+                    continue
+                if cname and is_benign_container_stderr(cname, msg):
                     continue
 
                 prio = str(entry.get("PRIORITY", "4"))
@@ -137,7 +201,6 @@ def journal_tailer() -> None:
                     attrs.append(otlp_attr("systemd.unit", unit))
                 if ident:
                     attrs.append(otlp_attr("syslog.identifier", ident))
-                cname = str(entry.get("CONTAINER_NAME") or "")
                 if cname:
                     attrs.append(otlp_attr("container.name", cname))
 
@@ -160,6 +223,79 @@ def journal_tailer() -> None:
         finally:
             if batch:
                 send_log_batch("journald", batch)
+            proc.terminate()
+            try:
+                proc.wait(timeout=5)
+            except subprocess.TimeoutExpired:
+                proc.kill()
+        if not STOP_EVENT.is_set():
+            time.sleep(5)
+
+
+def romarr_log_tailer() -> None:
+    """Tail ROMarr container logs from journald and ship to Loki under service.name=romarr."""
+    while not STOP_EVENT.is_set():
+        proc = subprocess.Popen(
+            ["journalctl", "-f", "-n", "200", "-o", "json", "CONTAINER_NAME=romarr"],
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            text=True,
+            bufsize=1,
+        )
+        batch: list[dict[str, Any]] = []
+        last_flush = time.monotonic()
+        try:
+            assert proc.stdout is not None
+            for line in proc.stdout:
+                if STOP_EVENT.is_set():
+                    break
+                line = line.strip()
+                if not line:
+                    continue
+                try:
+                    entry = json.loads(line)
+                except json.JSONDecodeError:
+                    continue
+
+                raw_msg = entry.get("MESSAGE", "")
+                if isinstance(raw_msg, list):
+                    msg = bytes(raw_msg).decode("utf-8", errors="replace")
+                else:
+                    msg = str(raw_msg)
+                if not msg or ROMARR_HEALTH_OK_RE.search(msg):
+                    continue
+
+                match = ROMARR_LEVEL_RE.match(msg)
+                if match:
+                    sev_num, sev_text = ROMARR_SEVERITY_MAP[match.group(1)]
+                elif msg.startswith("ROMarr: starting as "):
+                    sev_num, sev_text = (9, "INFO")
+                else:
+                    sev_num, sev_text = (17, "ERROR")
+
+                ts_us = entry.get("__REALTIME_TIMESTAMP")
+                time_ns = (
+                    str(int(ts_us) * 1000) if ts_us else str(time.time_ns())
+                )
+
+                batch.append(
+                    {
+                        "timeUnixNano": time_ns,
+                        "severityNumber": sev_num,
+                        "severityText": sev_text,
+                        "body": {"stringValue": msg},
+                        "attributes": [otlp_attr("container.name", "romarr")],
+                    }
+                )
+
+                now = time.monotonic()
+                if len(batch) >= 50 or (now - last_flush) >= 3.0:
+                    send_log_batch("romarr", batch)
+                    batch = []
+                    last_flush = now
+        finally:
+            if batch:
+                send_log_batch("romarr", batch)
             proc.terminate()
             try:
                 proc.wait(timeout=5)
@@ -356,6 +492,7 @@ def main() -> int:
 
     threads = [
         threading.Thread(target=journal_tailer, name="journal-tailer", daemon=True),
+        threading.Thread(target=romarr_log_tailer, name="romarr-logs", daemon=True),
         threading.Thread(target=docker_event_watcher, name="docker-events", daemon=True),
         threading.Thread(target=docker_state_poller, name="docker-poller", daemon=True),
     ]

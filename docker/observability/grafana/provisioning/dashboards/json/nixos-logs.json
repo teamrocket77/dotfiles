@@ -24,17 +24,35 @@
     {
       "id": 2,
       "type": "logs",
-      "title": "Caddy Access Logs",
+      "title": "Jellyfin Warnings & Errors",
       "gridPos": { "h": 10, "w": 24, "x": 0, "y": 6 },
       "datasource": { "type": "loki", "uid": "P8E80F9AEF21F6940" },
-      "targets": [{ "expr": "{service_name=\"caddy\"}", "refId": "A" }],
+      "targets": [{ "expr": "{service_name=\"jellyfin\"} |~ \"\\\\[(WRN|ERR|FTL)\\\\]\"", "refId": "A" }],
       "options": { "showTime": true, "wrapLogMessage": true, "sortOrder": "Descending" }
     },
     {
       "id": 3,
       "type": "logs",
+      "title": "ROMarr & ROM Scanner Logs",
+      "gridPos": { "h": 8, "w": 24, "x": 0, "y": 16 },
+      "datasource": { "type": "loki", "uid": "P8E80F9AEF21F6940" },
+      "targets": [{ "expr": "{service_name=~\"romarr|rom-scanner\"}", "refId": "A" }],
+      "options": { "showTime": true, "wrapLogMessage": true, "sortOrder": "Descending" }
+    },
+    {
+      "id": 4,
+      "type": "logs",
+      "title": "Caddy Access Logs",
+      "gridPos": { "h": 10, "w": 24, "x": 0, "y": 24 },
+      "datasource": { "type": "loki", "uid": "P8E80F9AEF21F6940" },
+      "targets": [{ "expr": "{service_name=\"caddy\"}", "refId": "A" }],
+      "options": { "showTime": true, "wrapLogMessage": true, "sortOrder": "Descending" }
+    },
+    {
+      "id": 5,
+      "type": "logs",
       "title": "Systemd, Kernel & Docker Warning/Crash Logs (journald)",
-      "gridPos": { "h": 10, "w": 24, "x": 0, "y": 16 },
+      "gridPos": { "h": 10, "w": 24, "x": 0, "y": 34 },
       "datasource": { "type": "loki", "uid": "P8E80F9AEF21F6940" },
       "targets": [{ "expr": "{service_name=~\"journald|docker-crashes|docker\"}", "refId": "A" }],
       "options": { "showTime": true, "wrapLogMessage": true, "sortOrder": "Descending" }

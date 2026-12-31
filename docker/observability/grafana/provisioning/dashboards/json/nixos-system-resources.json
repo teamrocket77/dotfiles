@@ -39,12 +39,12 @@
     {
       "id": 2,
       "type": "gauge",
-      "title": "Host Memory Used",
+      "title": "Host Memory Used (excl. ARC)",
       "gridPos": { "h": 5, "w": 4, "x": 4, "y": 0 },
       "datasource": { "type": "prometheus", "uid": "PBFA97CFB590B2093" },
       "targets": [
         {
-          "expr": "(1 - (node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes)) * 100",
+          "expr": "(1 - ((node_memory_MemAvailable_bytes + (clamp_min(node_zfs_arc_size - node_zfs_arc_c_min, 0) or vector(0))) / node_memory_MemTotal_bytes)) * 100",
           "legendFormat": "RAM",
           "refId": "A"
         }
@@ -141,12 +141,12 @@
     {
       "id": 6,
       "type": "stat",
-      "title": "RAM Available",
+      "title": "RAM Available (incl. ARC)",
       "gridPos": { "h": 5, "w": 4, "x": 20, "y": 0 },
       "datasource": { "type": "prometheus", "uid": "PBFA97CFB590B2093" },
       "targets": [
         {
-          "expr": "node_memory_MemAvailable_bytes",
+          "expr": "node_memory_MemAvailable_bytes + (clamp_min(node_zfs_arc_size - node_zfs_arc_c_min, 0) or vector(0))",
           "legendFormat": "available",
           "refId": "A"
         }
@@ -203,9 +203,19 @@
       "datasource": { "type": "prometheus", "uid": "PBFA97CFB590B2093" },
       "targets": [
         {
-          "expr": "node_memory_MemTotal_bytes - node_memory_MemAvailable_bytes",
-          "legendFormat": "Used (non-reclaimable)",
+          "expr": "clamp_min(node_memory_MemTotal_bytes - node_memory_MemAvailable_bytes - (node_zfs_arc_size or vector(0)), 0)",
+          "legendFormat": "Used (excl. ARC)",
           "refId": "A"
+        },
+        {
+          "expr": "node_zfs_arc_size",
+          "legendFormat": "ZFS ARC",
+          "refId": "F"
+        },
+        {
+          "expr": "node_zfs_arc_c_max",
+          "legendFormat": "ZFS ARC Max",
+          "refId": "G"
         },
         {
           "expr": "node_memory_Cached_bytes + node_memory_Buffers_bytes",
@@ -214,7 +224,7 @@
         },
         {
           "expr": "node_memory_MemAvailable_bytes",
-          "legendFormat": "Available",
+          "legendFormat": "Available (Linux)",
           "refId": "C"
         },
         {
