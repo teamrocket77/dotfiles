@@ -239,6 +239,213 @@ class JellyfinClient:
         dto["Tags"] = tags
         self.post(f"Items/{item_id}", body=dto)
 
+    def remove_tag(self, item_id: str, tag: str) -> None:
+        dto = self.get(f"Users/{self.admin_id}/Items/{item_id}")
+        tags = list(dto.get("Tags") or [])
+        new_tags = [t for t in tags if t.lower() != tag.lower()]
+        if len(new_tags) == len(tags):
+            return
+        dto["Tags"] = new_tags
+        self.post(f"Items/{item_id}", body=dto)
+
+    def list_tagged_items(self, tag: str) -> list[dict[str, Any]]:
+        resp = self.get(
+            f"Users/{self.admin_id}/Items",
+            {
+                "IncludeItemTypes": "Movie,Episode,Season,Series",
+                "Recursive": "true",
+                "Tags": tag,
+                "Fields": "ProviderIds,Tags,Path,SeriesId,ParentIndexNumber,IndexNumber,ProductionYear",
+            },
+        )
+        items = list((resp or {}).get("Items") or [])
+        return [
+            it
+            for it in items
+            if any(str(t).lower() == tag.lower() for t in (it.get("Tags") or []))
+        ]
+
+
+def process_broken_media(
+    jf: JellyfinClient,
+    arr_clients: list[ArrClient],
+    broken_tag: str,
+    apply: bool,
+) -> int:
+    """Find Jellyfin items tagged `broken`, blocklist bad grabs, delete files, and re-search in Radarr/Sonarr."""
+    tagged = jf.list_tagged_items(broken_tag)
+    print(f"\n--- Jellyfin broken-media check (tag={broken_tag!r}) ---")
+    if not tagged:
+        print("No Jellyfin items tagged as broken.")
+        return 0
+
+    radarr = next((c for c in arr_clients if c.name == "radarr"), None)
+    sonarr = next((c for c in arr_clients if c.name == "sonarr"), None)
+
+    radarr_movies: list[dict[str, Any]] | None = None
+    sonarr_series: list[dict[str, Any]] | None = None
+    series_cache: dict[str, dict[str, Any]] = {}
+    replaced = 0
+
+    def _match_radarr_movie(item: dict[str, Any]) -> dict[str, Any] | None:
+        nonlocal radarr_movies
+        if radarr is None:
+            return None
+        if radarr_movies is None:
+            radarr_movies = radarr.get("movie") or []
+        pids = {k.lower(): str(v) for k, v in (item.get("ProviderIds") or {}).items() if v}
+        tmdb = pids.get("tmdb")
+        imdb = pids.get("imdb")
+        for m in radarr_movies:
+            if tmdb and str(m.get("tmdbId") or "") == tmdb:
+                return m
+            if imdb and str(m.get("imdbId") or "").lower() == imdb.lower():
+                return m
+        name_norm = normalize_title(str(item.get("Name") or ""))
+        year = item.get("ProductionYear")
+        for m in radarr_movies:
+            if normalize_title(str(m.get("title") or "")) == name_norm and (
+                not year or m.get("year") == year
+            ):
+                return m
+        return None
+
+    def _match_sonarr_series(series_item: dict[str, Any]) -> dict[str, Any] | None:
+        nonlocal sonarr_series
+        if sonarr is None:
+            return None
+        if sonarr_series is None:
+            sonarr_series = sonarr.get("series") or []
+        pids = {k.lower(): str(v) for k, v in (series_item.get("ProviderIds") or {}).items() if v}
+        tvdb = pids.get("tvdb")
+        imdb = pids.get("imdb")
+        for s in sonarr_series:
+            if tvdb and str(s.get("tvdbId") or "") == tvdb:
+                return s
+            if imdb and str(s.get("imdbId") or "").lower() == imdb.lower():
+                return s
+        name_norm = normalize_title(str(series_item.get("Name") or ""))
+        for s in sonarr_series:
+            if normalize_title(str(s.get("title") or "")) == name_norm:
+                return s
+        return None
+
+    def _get_jf_series(series_id: str) -> dict[str, Any]:
+        if series_id not in series_cache:
+            series_cache[series_id] = jf.get(f"Users/{jf.admin_id}/Items/{series_id}") or {}
+        return series_cache[series_id]
+
+    for item in tagged:
+        item_type = str(item.get("Type") or "")
+        item_id = str(item.get("Id") or "")
+        item_name = str(item.get("Name") or item_id)
+
+        if item_type == "Movie":
+            movie = _match_radarr_movie(item)
+            if not movie or radarr is None:
+                print(f"[SKIP] Movie {item_name!r}: not found in Radarr")
+                continue
+            mid = int(movie["id"])
+            history = radarr.get("history/movie", {"movieId": mid}) or []
+            grab = next((h for h in history if h.get("eventType") == "grabbed"), None)
+            mfile = movie.get("movieFile") or {}
+            mfile_id = mfile.get("id")
+            print(
+                f"[BROKEN MOVIE] {movie.get('title')} ({movie.get('year')}) "
+                f"radarr_id={mid} grab_id={grab.get('id') if grab else None} file_id={mfile_id}"
+            )
+            if apply:
+                if grab:
+                    try:
+                        radarr.post(f"history/failed/{grab['id']}", body={})
+                    except Exception as exc:  # noqa: BLE001
+                        print(f"  [WARN] blocklist grab {grab['id']} failed: {exc}")
+                if mfile_id:
+                    radarr.delete(f"moviefile/{mfile_id}")
+                if not movie.get("monitored"):
+                    movie["monitored"] = True
+                    radarr.put(f"movie/{mid}", body=movie)
+                radarr.post("command", {"name": "MoviesSearch", "movieIds": [mid]})
+                jf.remove_tag(item_id, broken_tag)
+                replaced += 1
+            continue
+
+        if item_type in ("Episode", "Season", "Series"):
+            jf_series = item if item_type == "Series" else _get_jf_series(str(item.get("SeriesId") or ""))
+            series = _match_sonarr_series(jf_series)
+            if not series or sonarr is None:
+                print(f"[SKIP] {item_type} {item_name!r}: series not found in Sonarr")
+                continue
+            sid = int(series["id"])
+            all_eps = sonarr.get("episode", {"seriesId": sid}) or []
+
+            if item_type == "Episode":
+                s_num = item.get("ParentIndexNumber")
+                e_num = item.get("IndexNumber")
+                target_eps = [
+                    e
+                    for e in all_eps
+                    if e.get("seasonNumber") == s_num and e.get("episodeNumber") == e_num
+                ]
+                search_cmd: dict[str, Any] = {
+                    "name": "EpisodeSearch",
+                    "episodeIds": [int(e["id"]) for e in target_eps],
+                }
+            elif item_type == "Season":
+                s_num = item.get("IndexNumber")
+                target_eps = [e for e in all_eps if e.get("seasonNumber") == s_num]
+                search_cmd = {
+                    "name": "SeasonSearch",
+                    "seriesId": sid,
+                    "seasonNumber": s_num,
+                }
+            else:
+                target_eps = list(all_eps)
+                search_cmd = {"name": "SeriesSearch", "seriesId": sid}
+
+            if not target_eps:
+                print(f"[SKIP] {item_type} {item_name!r}: no matching Sonarr episodes")
+                continue
+
+            target_ep_ids = {int(e["id"]) for e in target_eps}
+            file_ids = sorted(
+                {int(e["episodeFileId"]) for e in target_eps if e.get("episodeFileId")}
+            )
+            hist_params: dict[str, Any] = {"seriesId": sid}
+            if item_type in ("Episode", "Season") and target_eps[0].get("seasonNumber") is not None:
+                hist_params["seasonNumber"] = target_eps[0]["seasonNumber"]
+            history = sonarr.get("history/series", hist_params) or []
+            seen_dl_ids: set[str] = set()
+            grab_ids: list[int] = []
+            for h in history:
+                if h.get("eventType") != "grabbed":
+                    continue
+                if int(h.get("episodeId") or -1) not in target_ep_ids:
+                    continue
+                dl_id = str(h.get("downloadId") or h.get("id"))
+                if dl_id in seen_dl_ids:
+                    continue
+                seen_dl_ids.add(dl_id)
+                grab_ids.append(int(h["id"]))
+
+            print(
+                f"[BROKEN {item_type.upper()}] {series.get('title')} :: {item_name} "
+                f"sonarr_id={sid} eps={len(target_eps)} files={len(file_ids)} grabs={len(grab_ids)}"
+            )
+            if apply:
+                for gid in grab_ids:
+                    try:
+                        sonarr.post(f"history/failed/{gid}", body={})
+                    except Exception as exc:  # noqa: BLE001
+                        print(f"  [WARN] blocklist grab {gid} failed: {exc}")
+                for fid in file_ids:
+                    sonarr.delete(f"episodefile/{fid}")
+                sonarr.post("command", search_cmd)
+                jf.remove_tag(item_id, broken_tag)
+                replaced += 1
+
+    return replaced
+
 
 def ensure_arr_tag(arr: ArrClient, label: str, apply: bool) -> int | None:
     tags = arr.get("tag") or []
@@ -1303,6 +1510,16 @@ def build_parser() -> argparse.ArgumentParser:
         help="Propagate tags (default: kids) from qBittorrent -> Sonarr/Radarr -> Jellyfin item Tags.",
     )
     parser.add_argument(
+        "--replace-broken",
+        action="store_true",
+        help="Find Jellyfin items tagged broken, blocklist their last grab, delete files, trigger Radarr/Sonarr search, and clear the tag.",
+    )
+    parser.add_argument(
+        "--broken-tag",
+        default=os.environ.get("JELLYFIN_BROKEN_TAG", "broken"),
+        help="Jellyfin tag name that triggers broken-media replacement (default: broken).",
+    )
+    parser.add_argument(
         "--sync-tags",
         default=os.environ.get("JELLYFIN_SYNC_TAGS", "kids"),
         help="Comma-separated tag labels to propagate to Jellyfin (default: kids).",
@@ -1386,13 +1603,19 @@ def main() -> int:
         return 2
 
     any_explicit = (
-        args.queue or args.unmapped or args.clients or args.prune_stalled or args.sync_jellyfin_tags
+        args.queue
+        or args.unmapped
+        or args.clients
+        or args.prune_stalled
+        or args.sync_jellyfin_tags
+        or args.replace_broken
     )
     run_queue = args.queue or args.all or not any_explicit
     run_unmapped = args.unmapped or args.all or not any_explicit
     run_clients = args.clients or args.all or not any_explicit
     run_stalled = args.prune_stalled
     run_jf_tags = args.sync_jellyfin_tags
+    run_broken = args.replace_broken
 
     mode = "APPLY" if args.apply else "DRY-RUN"
     print(f"=== arr-import ({mode}) ===")
@@ -1460,20 +1683,23 @@ def main() -> int:
             print(f"[ERROR] qbittorrent stalled-prune: {exc}", file=sys.stderr)
             rc = 1
 
-    if run_jf_tags:
+    if run_jf_tags or run_broken:
         try:
             jf_key = read_jellyfin_api_key(config_dir, args.jellyfin_api_key)
             jf = JellyfinClient(args.jellyfin_url, jf_key)
-            sync_tags = [t.strip() for t in args.sync_tags.split(",") if t.strip()]
-            rules_path = Path(args.tag_rules_file)
-            tag_rules: dict[str, dict[str, Any]] = (
-                json.loads(rules_path.read_text(encoding="utf-8"))
-                if rules_path.is_file()
-                else {}
-            )
-            sync_jellyfin_tags(jf, arr_clients, qb_client, sync_tags, tag_rules, args.apply)
+            if run_jf_tags:
+                sync_tags = [t.strip() for t in args.sync_tags.split(",") if t.strip()]
+                rules_path = Path(args.tag_rules_file)
+                tag_rules: dict[str, dict[str, Any]] = (
+                    json.loads(rules_path.read_text(encoding="utf-8"))
+                    if rules_path.is_file()
+                    else {}
+                )
+                sync_jellyfin_tags(jf, arr_clients, qb_client, sync_tags, tag_rules, args.apply)
+            if run_broken:
+                process_broken_media(jf, arr_clients, args.broken_tag, args.apply)
         except Exception as exc:  # noqa: BLE001
-            print(f"[ERROR] jellyfin tag-sync: {exc}", file=sys.stderr)
+            print(f"[ERROR] jellyfin automation: {exc}", file=sys.stderr)
             rc = 1
 
     if not args.apply:
@@ -1489,6 +1715,7 @@ def main() -> int:
                 ("clients", run_clients),
                 ("stalled-prune", run_stalled),
                 ("jellyfin-tag-sync", run_jf_tags),
+                ("replace-broken", run_broken),
             )
             if active
         ]

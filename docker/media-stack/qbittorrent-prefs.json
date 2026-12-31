@@ -1,5 +1,7 @@
 {
   "preferences": {
+    "alt_dl_limit": 51200,
+    "alt_up_limit": 10240,
     "alternative_webui_enabled": true,
     "alternative_webui_path": "/vuetorrent",
     "announce_to_all_tiers": true,
@@ -45,7 +47,12 @@
     "recheck_completed_torrents": false,
     "save_path": "/downloads",
     "save_path_changed_tmm_enabled": false,
-    "scheduler_enabled": false,
+    "schedule_from_hour": 17,
+    "schedule_from_min": 0,
+    "schedule_to_hour": 23,
+    "schedule_to_min": 59,
+    "scheduler_days": 0,
+    "scheduler_enabled": true,
     "send_buffer_watermark": 500,
     "slow_torrent_dl_rate_threshold": 10,
     "slow_torrent_inactive_timer": 60,
@@ -59,6 +66,7 @@
   },
   "categories": {
     "tv-sonarr": "/downloads",
+    "tv-sonarr-seeded": "/downloads",
     "radarr": "/downloads",
     "lidarr": "/downloads",
     "romarr": "/downloads",
