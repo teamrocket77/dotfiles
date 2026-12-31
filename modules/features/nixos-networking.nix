@@ -4,6 +4,8 @@ let
 
   localServices = {
     jellyfin = 8096;
+    tunarr = 8000;
+    tdarr = 8265;
     sonarr = 8989;
     radarr = 7878;
     lidarr = 8686;
@@ -46,7 +48,40 @@ in
     { lib, pkgs, ... }:
     {
       networking = {
-        networkmanager.enable = true;
+        networkmanager = {
+          enable = true;
+          ensureProfiles.profiles.enp4s0-static = {
+            connection = {
+              id = "enp4s0-static";
+              type = "ethernet";
+              interface-name = "enp4s0";
+              autoconnect = true;
+              autoconnect-priority = 100;
+            };
+            ipv4 = {
+              method = "manual";
+              address1 = "192.168.0.194/16,192.168.0.1";
+              dns = "192.168.0.1;1.1.1.1;";
+            };
+            ipv6 = {
+              method = "auto";
+            };
+          };
+          dispatcherScripts = [
+            {
+              source = pkgs.writeShellScript "restart-avahi-aliases" ''
+                iface="$1"
+                action="$2"
+                case "$iface:$action" in
+                  enp4s0:up | enp4s0:dhcp4-change)
+                    ${pkgs.systemd}/bin/systemctl try-restart 'avahi-alias-*.service' || true
+                    ;;
+                esac
+              '';
+              type = "basic";
+            }
+          ];
+        };
         nat.enable = true;
         wireguard.enable = false;
         firewall = {
@@ -116,10 +151,7 @@ in
           openFirewall = true;
           # Restrict mDNS to physical LAN NICs so Docker veth/bridge churn
           # cannot stall avahi-publish probes or advertise container link-local IPs.
-          allowInterfaces = [
-            "enp0s20f0u1"
-            "enp4s0"
-          ];
+          allowInterfaces = [ "enp4s0" ];
           publish = {
             enable = true;
             addresses = true;
