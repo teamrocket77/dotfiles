@@ -35,6 +35,8 @@
         "overrides": [
           { "matcher": { "id": "byName", "options": "http://gluetun:8081/" }, "properties": [{ "id": "displayName", "value": "qBittorrent (gluetun)" }] },
           { "matcher": { "id": "byName", "options": "http://jellyfin:8096/health" }, "properties": [{ "id": "displayName", "value": "Jellyfin" }] },
+          { "matcher": { "id": "byName", "options": "http://tunarr:8000/api/version" }, "properties": [{ "id": "displayName", "value": "Tunarr" }] },
+          { "matcher": { "id": "byName", "options": "http://tdarr:8265/" }, "properties": [{ "id": "displayName", "value": "Tdarr" }] },
           { "matcher": { "id": "byName", "options": "http://seerr:5055/api/v1/status" }, "properties": [{ "id": "displayName", "value": "Seerr" }] },
           { "matcher": { "id": "byName", "options": "http://sonarr:8989/ping" }, "properties": [{ "id": "displayName", "value": "Sonarr" }] },
           { "matcher": { "id": "byName", "options": "http://radarr:7878/ping" }, "properties": [{ "id": "displayName", "value": "Radarr" }] },
@@ -57,16 +59,18 @@
       "datasource": { "type": "prometheus", "uid": "PBFA97CFB590B2093" },
       "targets": [
         {
-          "expr": "httpcheck_duration_seconds",
+          "expr": "httpcheck_duration_milliseconds",
           "legendFormat": "{{http_url}}",
           "refId": "A"
         }
       ],
       "fieldConfig": {
-        "defaults": { "unit": "s" },
+        "defaults": { "unit": "ms" },
         "overrides": [
           { "matcher": { "id": "byName", "options": "http://gluetun:8081/" }, "properties": [{ "id": "displayName", "value": "qBittorrent (gluetun)" }] },
           { "matcher": { "id": "byName", "options": "http://jellyfin:8096/health" }, "properties": [{ "id": "displayName", "value": "Jellyfin" }] },
+          { "matcher": { "id": "byName", "options": "http://tunarr:8000/api/version" }, "properties": [{ "id": "displayName", "value": "Tunarr" }] },
+          { "matcher": { "id": "byName", "options": "http://tdarr:8265/" }, "properties": [{ "id": "displayName", "value": "Tdarr" }] },
           { "matcher": { "id": "byName", "options": "http://seerr:5055/api/v1/status" }, "properties": [{ "id": "displayName", "value": "Seerr" }] },
           { "matcher": { "id": "byName", "options": "http://sonarr:8989/ping" }, "properties": [{ "id": "displayName", "value": "Sonarr" }] },
           { "matcher": { "id": "byName", "options": "http://radarr:7878/ping" }, "properties": [{ "id": "displayName", "value": "Radarr" }] },
@@ -84,12 +88,12 @@
     {
       "id": 3,
       "type": "timeseries",
-      "title": "Docker Container CPU %",
+      "title": "Docker Container CPU (% of Total Host)",
       "gridPos": { "h": 8, "w": 12, "x": 0, "y": 14 },
       "datasource": { "type": "prometheus", "uid": "PBFA97CFB590B2093" },
       "targets": [
         {
-          "expr": "label_replace(container_cpu_utilization_ratio * 100, \"container_name\", \"qBittorrent (bit)\", \"container_name\", \"bit\")",
+          "expr": "label_replace((container_cpu_utilization_ratio * 100) / scalar(count(node_cpu_seconds_total{mode=\"idle\"})), \"container_name\", \"qBittorrent (bit)\", \"container_name\", \"bit\")",
           "legendFormat": "{{container_name}}",
           "refId": "A"
         }

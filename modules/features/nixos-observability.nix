@@ -80,10 +80,35 @@ _: {
           install -m 0644 -o drif -g users ${../../docker/observability/grafana/provisioning/dashboards/json/nixos-homelab-otel.json} "$stack_dir/grafana/provisioning/dashboards/json/nixos-homelab-otel.json"
           install -m 0644 -o drif -g users ${../../docker/observability/grafana/provisioning/dashboards/json/nixos-zfs-smart.json} "$stack_dir/grafana/provisioning/dashboards/json/nixos-zfs-smart.json"
           install -m 0644 -o drif -g users ${../../docker/observability/grafana/provisioning/dashboards/json/nixos-logs.json} "$stack_dir/grafana/provisioning/dashboards/json/nixos-logs.json"
+          install -m 0644 -o drif -g users ${../../docker/observability/grafana/provisioning/dashboards/json/nixos-system-resources.json} "$stack_dir/grafana/provisioning/dashboards/json/nixos-system-resources.json"
+          install -m 0644 -o drif -g users ${../../docker/observability/grafana/provisioning/dashboards/json/nixos-crashes.json} "$stack_dir/grafana/provisioning/dashboards/json/nixos-crashes.json"
 
           docker-compose --project-directory "$stack_dir" up -d --remove-orphans
           docker restart otel-collector prometheus >/dev/null 2>&1 || true
         '';
+      };
+
+      systemd.services.crash-otel-shipper = {
+        description = "Ship journald warnings/errors and Docker crash/restart telemetry to OTel";
+        after = [
+          "docker.service"
+          "observability.service"
+        ];
+        wants = [
+          "docker.service"
+          "observability.service"
+        ];
+        wantedBy = [ "multi-user.target" ];
+        path = [
+          pkgs.docker
+          pkgs.systemd
+          pkgs.python3
+        ];
+        serviceConfig = {
+          Restart = "always";
+          RestartSec = "5s";
+          ExecStart = "${pkgs.python3}/bin/python3 ${../../docker/observability/crash-otel-shipper.py}";
+        };
       };
     };
 }
