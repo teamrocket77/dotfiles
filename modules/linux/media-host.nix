@@ -239,7 +239,7 @@ _: {
           };
 
           arr-stalled-prune = {
-            description = "Stop & tag dead stalled torrents in qBittorrent and blocklist/re-search in Sonarr/Radarr";
+            description = "Queue hygiene: stop/tag stalled/slow/failed/orphan torrents, blocklist & re-search in *arr, and expire old stalled downloads";
             after = [
               "docker.service"
               "media-stack.service"
@@ -249,8 +249,9 @@ _: {
             ];
             serviceConfig = {
               Type = "oneshot";
+              StateDirectory = "arr-stalled-prune";
               Environment = "MEDIA_CONFIG_DIR=${stackDir}/config";
-              ExecStart = "${pkgs.python3}/bin/python3 ${scriptsDir}/arr-import.py --prune-stalled --stalled-minutes 60 --apply";
+              ExecStart = "${pkgs.python3}/bin/python3 ${scriptsDir}/arr-import.py --prune-stalled --prune-failed --prune-orphans --max-strikes 2 --purge-stalled-days 7 --stalled-minutes 60 --apply";
             };
           };
 
