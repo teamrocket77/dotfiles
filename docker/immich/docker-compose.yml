@@ -17,6 +17,8 @@ services:
         required: false
     ports:
       - "127.0.0.1:2283:2283"
+      # Direct LAN bind on :2283 (avoids 0.0.0.0 conflict with tailscale serve on tailscale0:2283)
+      - "192.168.0.194:2283:2283"
     depends_on:
       - redis
       - database

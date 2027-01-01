@@ -87,17 +87,22 @@ in
         nat.enable = true;
         wireguard.enable = false;
         firewall = {
-          # All localServices backends are bound to 127.0.0.1 and served via Caddy (:80).
+          # All localServices backends are bound to 127.0.0.1 and served via Caddy (:80),
+          # except Jellyfin (:8096) and Immich (:2283) which also bind LAN 192.168.0.194.
           allowedTCPPorts = [
             53
             80
             111
             2049
+            2283
             8050
             8080
             8096
             20048
             tailScalePort
+          ];
+          interfaces."tailscale0".allowedTCPPorts = [
+            7297 # Rex Login Server (tailscale serve)
           ];
           allowedUDPPorts = [
             53
