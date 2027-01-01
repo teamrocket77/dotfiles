@@ -43,19 +43,20 @@
 - [x] Cap ZFS ARC at 12 GiB (`zfs.zfs_arc_max` / `zfs.zfs_arc_sys_free` in `modules/linux/host-nixos.nix`), plot ARC in Grafana, enable weekly `virtualisation.docker.autoPrune` + container JSON log rotation, and cap `systemd-journald` at 500M.
 - [x] Add declarative Tunarr channel sync (`docker/media-stack/tunarr-channels.yaml`, `tunarr-sync.py`, 4:00 AM `tunarr-sync.timer`, 48h XMLTV + 6h Jellyfin guide refresh, and expanded auto-populating rules in `jellyfin-tag-rules.json`).
 - [ ] Share Neovim / zsh / tmux dotfiles on NixOS (e.g., Home Manager on NixOS or shared modules) instead of separate inline `modules/linux/tmux.nix` and legacy `vim-full` + `YouCompleteMe` in `modules/linux/vim.nix`.
-- [ ] Tighten NixOS firewall in `modules/linux/networking.nix` (scope `*arr`/NFS ports to LAN/Tailscale or loopback behind Caddy) and explicitly set `services.openssh.settings.PasswordAuthentication = false`.
+- [ ] Tighten NixOS firewall in `modules/linux/networking.nix` (scope `*arr`/NFS ports to LAN/Tailscale or loopback behind Caddy) and explicitly set `services.openssh.settings.PasswordAuthentication = false` + `KbdInteractiveAuthentication = false`.
 
 ## Streaming QoS, Reliability & Media Stack Backlog
-- [ ] Build a dynamic stream-aware QoS service that polls Jellyfin `/Sessions` (every 15–30s) to toggle qBittorrent alt-speed limits and pause Tdarr workers while anyone is actively streaming on Jellyfin/Tunarr, restoring automatically when idle.
-- [ ] Tune CPU/I/O priority for streaming: higher Docker `cpu_shares` on `jellyfin`/`tunarr`, lower `cpu_shares` on `tdarr`/`bit`/`clamav`/`immich_machine_learning`, and `Nice=19` + `IOSchedulingClass=idle` on background timers (`rom-scanner`, `arr-stalled-prune`, `tunarr-sync`).
+- [x] Build a dynamic stream-aware QoS service (`stream-qos.py` + `stream-qos.service`) that polls Jellyfin `/Sessions` every 20s (60s idle grace) to toggle qBittorrent alt-speed limits and pause Tdarr nodes while anyone is actively streaming on Jellyfin/Tunarr, restoring automatically when idle.
+- [x] Tune CPU/I/O priority for streaming: higher Docker `cpu_shares` (`1536`) on `jellyfin`/`tunarr`, lower `cpu_shares` (`256`) on `tdarr`/`bit`/`clamav`/`immich_machine_learning`, and `Nice=19` + `IOSchedulingClass=idle` on background timers (`rom-scanner`, `arr-stalled-prune`, `tunarr-sync`).
 - [ ] Tighten qBittorrent `alt_up_limit` in `docker/media-stack/qbittorrent-prefs.json` (currently `10240 KiB/s`) and evaluate router-level SQM (`CAKE` / `fq_codel`) for bufferbloat-free remote/Tailscale streaming.
-- [ ] Keep `/kyogre` below 80% capacity (currently ~82%): automate cleanup of `missingFiles`/orphaned downloads in `/kyogre/downloads` (`qbit_manage` or extending `arr-import.py`) and evaluate `Maintainerr` + `Jellystat`.
-- [ ] Tune ZFS `kyogre` (`zfs set atime=off kyogre`, `zfs set recordsize=1M kyogre`) and plan future drive redundancy (mirror or RAIDZ) instead of a 2-disk stripe.
-- [ ] Make Docker socket consumers self-healing across `docker.service` restarts (e.g. `partOf = [ "docker.service" ]` on `observability.service` / restarting `otel-collector` & `dozzle`) and evaluate `autoheal` for `gluetun`/`bit`.
-- [ ] Pin major/minor Docker image tags on stateful containers (`tunarr`, `immich`, `grafana`, `prometheus`, `gluetun`) instead of `:latest`.
+- [ ] Keep `/kyogre` below 80% capacity (currently ~82%): `arr-import.py` now handles `missingFiles`, failed imports, incomplete orphans, and 7-day stalled purges; evaluate `Maintainerr` + `Jellystat` for watched-library pruning.
+- [x] Tune ZFS `kyogre` declaratively via `zfs-kyogre-tune.service` (`atime=off`, `recordsize=1M` in `modules/linux/host-nixos.nix`).
+- [ ] Plan future ZFS `kyogre` drive redundancy (mirror or RAIDZ) instead of a 2-disk stripe.
+- [x] Make Docker socket consumers self-healing across `docker.service` restarts (`partOf = [ "docker.service" ]` on `observability`, `homarr`, `immich`, `media-stack`, and `crash-otel-shipper`) and deploy `autoheal` (`willfarrell/autoheal:1.2.0`) for `gluetun` and `bit`.
+- [x] Pin major/minor Docker image tags on stateful containers (`tunarr:2026.12.1`, `gluetun:v3`, `immich:v4`, `grafana:13.4.1`, `prometheus:v3.17.0`, `loki:3.7.11`, `otel-collector:0.167.0`, `homarr:v2.17.1`, `dozzle:v11.6.7`).
 - [ ] Add a USB UPS with NUT (`power.ups`) for clean ZFS/DB shutdown on power loss.
 - [ ] Evaluate Usenet (`SABnzbd`) alongside qBittorrent for fast back-catalog downloads without stalled torrents.
-- [ ] Evaluate `*arr` QoL additions: `Unpackerr` (automatic `.rar` extraction), `Huntarr` (gradual missing/upgrade searches), GPU Whisper subtitles in Bazarr, `Audiobookshelf`, TRaSH Anime release-group tiers in `recyclarr.yml`, and retiring redundant `jackett` + exited `openwebui` container.
+- [ ] Evaluate `*arr` QoL additions: `Huntarr` (gradual missing/upgrade searches), GPU Whisper subtitles in Bazarr, `Audiobookshelf`, TRaSH Anime release-group tiers in `recyclarr.yml`, and retiring redundant `jackett` + exited `openwebui` container (`Unpackerr` evaluated and skipped — zero `.rar`-packed releases in library/queues).
 - [ ] Populate untracked secrets for newly added compose services (`doplarr.env`, `slskd.env`, `config/soularr/config.ini`) if keeping them enabled.
 - [ ] Add generic `unsandboxed(...)` command allow rules (read-only diagnostics, `nix eval`/`nix build`, `docker`, `systemctl`/`journalctl`, localhost `127.0.0.1` `curl` regex, `tunarr-sync`/`arr-import`/`qb-configure`) to `~/.gemini/antigravity-cli/settings.json` for faster `agy` auto mode.
 
