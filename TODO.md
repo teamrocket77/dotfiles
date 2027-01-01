@@ -10,7 +10,7 @@
   - `/home/drif/code/torrenting/wg-bitorrent/gluetun/custom.conf` (and legacy `mullvad_config_linux_se_mma/mullvad_userpass.txt`, `wg_confs/wg0.conf`) — VPN credentials and private keys.
   - `/home/drif/code/torrenting/media-stack/romarr.env` — `ROMARR_VIRUSTOTAL_API_KEY` (and any IGDB credentials).
   - `/home/drif/code/torrenting/media-stack/discord-bot.env` — Discord bot token and channel/user IDs.
-  - `/home/drif/code/torrenting/media-stack/doplarr.env`, `notifiarr.env`, `slskd.env`, and `config/soularr/config.ini` — Discord/Overseerr/Notifiarr/Soulseek/Lidarr tokens and credentials.
+  - `/home/drif/code/torrenting/media-stack/doplarr.env`, `slskd.env`, `tmdb.env`, `api-keys.env`, and `config/soularr/config.ini` — Discord/Overseerr/Soulseek/TMDB/*arr/Jellyfin tokens and credentials.
   - `*arr` API keys in `media-stack/config/*/config.xml`.
 
 ## OpenTelemetry (OTel) Observability Stack
@@ -56,7 +56,7 @@
 - [ ] Add a USB UPS with NUT (`power.ups`) for clean ZFS/DB shutdown on power loss.
 - [ ] Evaluate Usenet (`SABnzbd`) alongside qBittorrent for fast back-catalog downloads without stalled torrents.
 - [ ] Evaluate `*arr` QoL additions: `Unpackerr` (automatic `.rar` extraction), `Huntarr` (gradual missing/upgrade searches), GPU Whisper subtitles in Bazarr, `Audiobookshelf`, TRaSH Anime release-group tiers in `recyclarr.yml`, and retiring redundant `jackett` + exited `openwebui` container.
-- [ ] Populate untracked secrets for newly added compose services (`doplarr.env`, `notifiarr.env`, `slskd.env`, `config/soularr/config.ini`) if keeping them enabled.
+- [ ] Populate untracked secrets for newly added compose services (`doplarr.env`, `slskd.env`, `config/soularr/config.ini`) if keeping them enabled.
 - [ ] Add generic `unsandboxed(...)` command allow rules (read-only diagnostics, `nix eval`/`nix build`, `docker`, `systemctl`/`journalctl`, localhost `127.0.0.1` `curl` regex, `tunarr-sync`/`arr-import`/`qb-configure`) to `~/.gemini/antigravity-cli/settings.json` for faster `agy` auto mode.
 
 ## macOS Config Polish

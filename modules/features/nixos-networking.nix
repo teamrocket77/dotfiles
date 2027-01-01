@@ -17,7 +17,6 @@ let
     bazarr = 6767;
     romarr = 6868;
     suggestarr = 5000;
-    notifiarr = 5454;
     slskd = 5030;
     home = 7575;
     homarr = 7575;
@@ -187,14 +186,6 @@ in
               };
               "http://nixos.tail4177bc.ts.net" = {
                 extraConfig = nixosHomeCaddyConfig;
-              };
-              # LAN-only Jellyfin port 8096 proxy for TVs/projectors that append :8096
-              # or lack .local mDNS support. Bound strictly to 192.168.0.194 (not tailscale0).
-              "http://:8096" = {
-                extraConfig = ''
-                  bind 192.168.0.194
-                  reverse_proxy http://127.0.0.1:8096
-                '';
               };
             };
         };
