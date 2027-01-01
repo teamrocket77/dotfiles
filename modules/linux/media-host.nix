@@ -64,6 +64,13 @@ _: {
             exec python3 ${scriptsDir}/tunarr-sync.py --config ${templatesDir}/tunarr-channels.yaml "$@"
           '';
         })
+        (pkgs.writeShellApplication {
+          name = "stream-qos";
+          runtimeInputs = [ pkgs.python3 ];
+          text = ''
+            exec python3 ${scriptsDir}/stream-qos.py "$@"
+          '';
+        })
       ];
 
       services.nfs.server = {
@@ -95,6 +102,7 @@ _: {
               "network-online.target"
               "zfs-mount.service"
             ];
+            partOf = [ "docker.service" ];
             wantedBy = [ "multi-user.target" ];
             path = [
               pkgs.docker
@@ -232,6 +240,8 @@ _: {
             ];
             serviceConfig = {
               Type = "oneshot";
+              Nice = 19;
+              IOSchedulingClass = "idle";
               StateDirectory = "rom-scanner";
               EnvironmentFile = "-${stackDir}/romarr.env";
               ExecStart = "${pkgs.python3}/bin/python3 ${scriptsDir}/rom-scanner.py";
@@ -249,6 +259,8 @@ _: {
             ];
             serviceConfig = {
               Type = "oneshot";
+              Nice = 19;
+              IOSchedulingClass = "idle";
               StateDirectory = "arr-stalled-prune";
               Environment = "MEDIA_CONFIG_DIR=${stackDir}/config";
               ExecStart = "${pkgs.python3}/bin/python3 ${scriptsDir}/arr-import.py --prune-stalled --prune-failed --prune-orphans --max-strikes 2 --purge-stalled-days 7 --stalled-minutes 60 --apply";
@@ -282,9 +294,32 @@ _: {
             ];
             serviceConfig = {
               Type = "oneshot";
+              Nice = 19;
+              IOSchedulingClass = "idle";
               ExecStart = "${
                 pkgs.python3.withPackages (ps: [ ps.pyyaml ])
               }/bin/python3 ${scriptsDir}/tunarr-sync.py --config ${templatesDir}/tunarr-channels.yaml --apply";
+            };
+          };
+
+          stream-qos = {
+            description = "Dynamic stream-aware QoS: throttle qBittorrent & pause Tdarr during active Jellyfin/Tunarr streams";
+            after = [
+              "docker.service"
+              "media-stack.service"
+            ];
+            wants = [
+              "docker.service"
+              "media-stack.service"
+            ];
+            wantedBy = [ "multi-user.target" ];
+            serviceConfig = {
+              Restart = "always";
+              RestartSec = "10s";
+              Nice = 10;
+              StateDirectory = "stream-qos";
+              Environment = "MEDIA_CONFIG_DIR=${stackDir}/config";
+              ExecStart = "${pkgs.python3}/bin/python3 ${scriptsDir}/stream-qos.py --interval 20 --idle-grace-seconds 60 --apply";
             };
           };
 

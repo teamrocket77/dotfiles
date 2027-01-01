@@ -52,6 +52,7 @@ _: {
           "network-online.target"
           "media-stack.service"
         ];
+        partOf = [ "docker.service" ];
         wantedBy = [ "multi-user.target" ];
         path = [
           pkgs.docker
@@ -98,6 +99,7 @@ _: {
           "docker.service"
           "observability.service"
         ];
+        partOf = [ "docker.service" ];
         wantedBy = [ "multi-user.target" ];
         path = [
           pkgs.docker

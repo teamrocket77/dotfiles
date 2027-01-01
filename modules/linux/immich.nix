@@ -17,6 +17,7 @@ _: {
             "zfs-mount.service"
             "observability.service"
           ];
+          partOf = [ "docker.service" ];
           wantedBy = [ "multi-user.target" ];
           path = [
             pkgs.docker

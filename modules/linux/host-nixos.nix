@@ -153,6 +153,28 @@ let
           };
         };
 
+      # Tune ZFS pool kyogre for large sequential media/photo workloads and lower SSD wear.
+      systemd.services.zfs-kyogre-tune = {
+        description = "Apply ZFS dataset tuning (atime=off, recordsize=1M) to kyogre";
+        after = [ "zfs-mount.service" ];
+        requires = [ "zfs-mount.service" ];
+        wantedBy = [ "multi-user.target" ];
+        serviceConfig = {
+          Type = "oneshot";
+          RemainAfterExit = true;
+        };
+        script = ''
+          set -euo pipefail
+          ZFS="${pkgs.zfs}/bin/zfs"
+          if [ "$("$ZFS" get -H -o value atime kyogre)" != "off" ]; then
+            "$ZFS" set atime=off kyogre
+          fi
+          if [ "$("$ZFS" get -H -o value recordsize kyogre)" != "1M" ]; then
+            "$ZFS" set recordsize=1M kyogre
+          fi
+        '';
+      };
+
       hardware = {
         graphics = {
           enable = true;
