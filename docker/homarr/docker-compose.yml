@@ -1,6 +1,6 @@
 services:
   homarr:
-    image: ghcr.io/homarr-labs/homarr:latest
+    image: ghcr.io/homarr-labs/homarr:v2.17.1
     container_name: homarr
     restart: unless-stopped
     environment:
@@ -27,7 +27,7 @@ services:
       - observability_observability
 
   dozzle:
-    image: amir20/dozzle:latest
+    image: amir20/dozzle:v11.6.7
     container_name: dozzle
     restart: unless-stopped
     environment:
