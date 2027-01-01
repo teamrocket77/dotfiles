@@ -50,7 +50,7 @@ docker network rm wg-bitorrent_default jellyfin_default
 
 ## Automated deployment (`nixos-switch`)
 
-`systemd.services.media-stack` in [nixos-media-host.nix](../../modules/features/nixos-media-host.nix) automatically copies `docker-compose.yml` and `recyclarr.yml` to `/home/drif/code/torrenting/media-stack/`, refreshes `config/recyclarr/secrets.yml` from Radarr/Sonarr `config.xml`, and runs `docker-compose up -d --remove-orphans` on boot and on `nixos-switch`.
+`systemd.services.media-stack` in [media-host.nix](../../modules/linux/media-host.nix) automatically copies `docker-compose.yml` and `recyclarr.yml` to `/home/drif/code/torrenting/media-stack/`, refreshes `config/recyclarr/secrets.yml` from Radarr/Sonarr `config.xml`, and runs `docker-compose up -d --remove-orphans` on boot and on `nixos-switch`.
 
 ## TRaSH Guides sync (Recyclarr)
 
@@ -89,7 +89,7 @@ sudo ./dedup-media.sh --all --fix-perms --apply
 
 ## Sonarr & Radarr API Imports (`arr-import`)
 
-`arr-import.py` (exposed on NixOS as `arr-import` via [nixos-media-host.nix](../../modules/features/nixos-media-host.nix)) audits download clients/remote path mappings, runs safe `ManualImport` on completed/import-blocked queue items, repairs stale paths for tracked items with missing files, and imports unmapped library folders in `/kyogre/shows` and `/kyogre/movies`.
+`arr-import.py` (exposed on NixOS as `arr-import` via [media-host.nix](../../modules/linux/media-host.nix)) audits download clients/remote path mappings, runs safe `ManualImport` on completed/import-blocked queue items, repairs stale paths for tracked items with missing files, and imports unmapped library folders in `/kyogre/shows` and `/kyogre/movies`.
 
 It is **dry-run by default** (pass `--apply` to execute changes) and skips ambiguous matches, duplicates, multi-movie collection packs, and 3D/H-SBS releases unless opted in:
 
@@ -117,7 +117,7 @@ arr-import --sync-jellyfin-tags
 arr-import --sync-jellyfin-tags --apply
 ```
 
-`arr-stalled-prune.timer` (every 30m) and `jellyfin-tag-sync.timer` (every 15m) in [nixos-media-host.nix](../../modules/features/nixos-media-host.nix) run the stalled-torrent pruner and Jellyfin `kids` tag sync automatically (`journalctl -u arr-stalled-prune -u jellyfin-tag-sync -n 30`).
+`arr-stalled-prune.timer` (every 30m) and `jellyfin-tag-sync.timer` (every 15m) in [media-host.nix](../../modules/linux/media-host.nix) run the stalled-torrent pruner and Jellyfin `kids` tag sync automatically (`journalctl -u arr-stalled-prune -u jellyfin-tag-sync -n 30`).
 
 ## Reproducible qBittorrent Configuration (`qb-configure`)
 

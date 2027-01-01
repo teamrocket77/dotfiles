@@ -1,6 +1,6 @@
 # Homarr Dashboard & Dozzle Log Viewer
 
-Deployed to `/home/drif/code/services/homarr` on `nixos` by `modules/features/nixos-homarr.nix`.
+Deployed to `/home/drif/code/services/homarr` on `nixos` by `modules/linux/homarr.nix`.
 
 ## URLs
 

@@ -1,6 +1,6 @@
 # Immich Photo & Video Backup (NVIDIA GPU Accelerated)
 
-Deployed to `/home/drif/code/services/immich` on `nixos` by `modules/features/nixos-immich.nix`.
+Deployed to `/home/drif/code/services/immich` on `nixos` by `modules/linux/immich.nix`.
 
 ## Storage & Security
 

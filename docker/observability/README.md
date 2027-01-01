@@ -1,6 +1,6 @@
 # Observability Stack (OTel + Prometheus + Loki + Grafana)
 
-Deployed to `/home/drif/code/services/observability` on `nixos` by `modules/features/nixos-observability.nix`.
+Deployed to `/home/drif/code/services/observability` on `nixos` by `modules/linux/observability.nix`.
 
 ## Components
 

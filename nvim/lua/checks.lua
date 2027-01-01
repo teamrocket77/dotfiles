@@ -13,8 +13,8 @@ M.required = {
 
 -- Nix machine only (signalled by $NIX_PROFILES, same as shell/env.sh).
 if (vim.env.NIX_PROFILES or "") ~= "" then
-	table.insert(M.required, { bin = "nixd", why = "Nix LSP", how = "provided via modules/features/dev-tools.nix" })
-	table.insert(M.required, { bin = "nixfmt", why = "Nix formatting via conform", how = "provided via modules/features/dev-tools.nix" })
+	table.insert(M.required, { bin = "nixd", why = "Nix LSP", how = "provided via modules/{macos,linux}/dev-tools.nix" })
+	table.insert(M.required, { bin = "nixfmt", why = "Nix formatting via conform", how = "provided via modules/{macos,linux}/dev-tools.nix" })
 end
 
 function M.missing()

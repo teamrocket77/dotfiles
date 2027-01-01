@@ -1,8 +1,4 @@
 _: {
-  flake.modules.nixos.firefox = {
-    programs.firefox.enable = true;
-  };
-
   flake.modules.homeManager.firefox = {
     programs.firefox = {
       enable = true;
