@@ -51,8 +51,6 @@ receivers:
         method: GET
       - endpoint: http://suggestarr:5000/
         method: GET
-      - endpoint: http://notifiarr:5454/api/version
-        method: GET
       - endpoint: http://slskd:5030/health
         method: GET
       - endpoint: http://gluetun:8081/
@@ -84,8 +82,16 @@ receivers:
     start_at: end
     include_file_path: true
     operators:
-      - type: container
-        id: container-parser
+      - type: json_parser
+        if: 'body matches "^\\{"'
+        timestamp:
+          parse_from: attributes.time
+          layout_type: gotime
+          layout: "2006-01-02T15:04:05.999999999Z07:00"
+      - type: move
+        if: 'attributes.log != nil'
+        from: attributes.log
+        to: body
       - type: add
         field: resource["service.name"]
         value: docker
