@@ -76,7 +76,7 @@ let
         let
           smartdDiscordNotify = pkgs.writeShellScript "smartd-discord-notify" ''
             set -euo pipefail
-            ENV_FILE="/home/drif/code/torrenting/media-stack/discord-bot.env"
+            ENV_FILE="/home/drif/code/services/media-stack/discord-bot.env"
             if [ ! -r "$ENV_FILE" ]; then
               echo "smartd-discord-notify: missing $ENV_FILE" >&2
               exit 0

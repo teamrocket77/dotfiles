@@ -2,10 +2,12 @@ _: {
   flake.modules.nixos.media-host =
     { pkgs, ... }:
     let
-      mediaStackSrc = ../../docker/media-stack;
+      stackDir = "/home/drif/code/services/media-stack";
+      scriptsDir = "${stackDir}/scripts";
+      templatesDir = "${stackDir}/config-templates";
     in
     {
-      # Keep host UID/GID 993:993 aligned with PUID/PGID in docker/media-stack/docker-compose.yml
+      # Keep host UID/GID 993:993 aligned with PUID/PGID in ${stackDir}/docker-compose.yml
       # so containers share permissions on /kyogre without remapping ownership.
       users = {
         groups.sys_user = {
@@ -45,21 +47,21 @@ _: {
           name = "arr-import";
           runtimeInputs = [ pkgs.python3 ];
           text = ''
-            exec python3 ${mediaStackSrc}/arr-import.py --tag-rules-file ${mediaStackSrc}/jellyfin-tag-rules.json "$@"
+            exec python3 ${scriptsDir}/arr-import.py --tag-rules-file ${templatesDir}/jellyfin-tag-rules.json "$@"
           '';
         })
         (pkgs.writeShellApplication {
           name = "qb-configure";
           runtimeInputs = [ pkgs.python3 ];
           text = ''
-            exec python3 ${mediaStackSrc}/qb-configure.py --prefs-file ${mediaStackSrc}/qbittorrent-prefs.json "$@"
+            exec python3 ${scriptsDir}/qb-configure.py --prefs-file ${templatesDir}/qbittorrent-prefs.json "$@"
           '';
         })
         (pkgs.writeShellApplication {
           name = "tunarr-sync";
           runtimeInputs = [ (pkgs.python3.withPackages (ps: [ ps.pyyaml ])) ];
           text = ''
-            exec python3 ${mediaStackSrc}/tunarr-sync.py --config ${mediaStackSrc}/tunarr-channels.yaml "$@"
+            exec python3 ${scriptsDir}/tunarr-sync.py --config ${templatesDir}/tunarr-channels.yaml "$@"
           '';
         })
       ];
@@ -99,6 +101,9 @@ _: {
               pkgs.docker-compose
               pkgs.coreutils
               pkgs.gnugrep
+              pkgs.gnused
+              pkgs.jq
+              pkgs.sqlite
             ];
             serviceConfig = {
               Type = "oneshot";
@@ -106,12 +111,12 @@ _: {
             };
             script = ''
               set -euo pipefail
-              stack_dir="/home/drif/code/torrenting/media-stack"
+              stack_dir="${stackDir}"
               mkdir -p "$stack_dir/config/recyclarr" "$stack_dir/config/tunarr"
               install -d -m 0755 -o 993 -g 993 \
+                "$stack_dir/config/aurral" \
                 "$stack_dir/config/romarr" \
                 "$stack_dir/config/suggestarr" \
-                "$stack_dir/config/notifiarr" \
                 "$stack_dir/config/slskd" \
                 "$stack_dir/config/soularr" \
                 "$stack_dir/config/tdarr/server" \
@@ -119,10 +124,10 @@ _: {
                 "$stack_dir/config/tdarr/logs" \
                 "$stack_dir/config/tdarr/cache"
               install -d -m 0775 -o 993 -g 993 /kyogre/roms /kyogre/downloads/slskd
-              install -d -m 0755 -o drif -g users /home/drif/code/torrenting/wg-bitorrent/gluetun/auth
-              install -m 0644 -o drif -g users ${../../docker/media-stack/gluetun-auth.toml} /home/drif/code/torrenting/wg-bitorrent/gluetun/auth/config.toml
-              install -m 0644 -o drif -g users ${../../docker/media-stack/docker-compose.yml} "$stack_dir/docker-compose.yml"
-              install -m 0644 -o drif -g users ${../../docker/media-stack/recyclarr.yml} "$stack_dir/recyclarr.yml"
+              install -d -m 0755 -o drif -g users "$stack_dir/config/gluetun/auth"
+              if [ -f "${templatesDir}/gluetun-auth.toml" ]; then
+                install -m 0644 -o drif -g users "${templatesDir}/gluetun-auth.toml" "$stack_dir/config/gluetun/auth/config.toml"
+              fi
 
               if [ -f "$stack_dir/config/radarr/config.xml" ] && [ -f "$stack_dir/config/sonarr/config.xml" ]; then
                 rkey=$(grep -oP '(?<=<ApiKey>)[^<]+' "$stack_dir/config/radarr/config.xml")
@@ -173,7 +178,7 @@ _: {
               minimum_filename_match_ratio = 0.8
               minimum_search_interval = 5
               search_retry_wait_hours = 0
-              allowed_filetypes = flac 24/192,flac 16/44.1,flac,mp3 320,mp3
+              allowed_filetypes = m4a 320,m4a 256,m4a,opus,mp3 320,mp3,flac 16/44.1
               ignored_users =
               album_prepend_artist = False
               search_type = incrementing_page
@@ -204,6 +209,8 @@ _: {
                 chown 993:993 "$stack_dir/config/soularr/config.ini"
               fi
 
+              STACK_DIR="$stack_dir" ${pkgs.bash}/bin/bash ${../../scripts/collect-api-keys.sh} >/dev/null
+
               docker-compose --project-directory "$stack_dir" up -d --remove-orphans
             '';
           };
@@ -226,8 +233,8 @@ _: {
             serviceConfig = {
               Type = "oneshot";
               StateDirectory = "rom-scanner";
-              EnvironmentFile = "-/home/drif/code/torrenting/media-stack/romarr.env";
-              ExecStart = "${pkgs.python3}/bin/python3 ${mediaStackSrc}/rom-scanner.py";
+              EnvironmentFile = "-${stackDir}/romarr.env";
+              ExecStart = "${pkgs.python3}/bin/python3 ${scriptsDir}/rom-scanner.py";
             };
           };
 
@@ -242,7 +249,8 @@ _: {
             ];
             serviceConfig = {
               Type = "oneshot";
-              ExecStart = "${pkgs.python3}/bin/python3 ${mediaStackSrc}/arr-import.py --prune-stalled --stalled-minutes 60 --apply";
+              Environment = "MEDIA_CONFIG_DIR=${stackDir}/config";
+              ExecStart = "${pkgs.python3}/bin/python3 ${scriptsDir}/arr-import.py --prune-stalled --stalled-minutes 60 --apply";
             };
           };
 
@@ -257,7 +265,8 @@ _: {
             ];
             serviceConfig = {
               Type = "oneshot";
-              ExecStart = "${pkgs.python3}/bin/python3 ${mediaStackSrc}/arr-import.py --sync-jellyfin-tags --replace-broken --sync-tags kids,toddler,anime,family-night,mature,adult-animation,crime-tv,scifi-tv,sitcom,action-movies,scifi-movies,horror,throwback-movies --tag-rules-file ${mediaStackSrc}/jellyfin-tag-rules.json --apply";
+              Environment = "MEDIA_CONFIG_DIR=${stackDir}/config";
+              ExecStart = "${pkgs.python3}/bin/python3 ${scriptsDir}/arr-import.py --sync-jellyfin-tags --replace-broken --sync-tags kids,toddler,anime,family-night,mature,adult-animation,crime-tv,scifi-tv,sitcom,action-movies,scifi-movies,horror,throwback-movies --tag-rules-file ${templatesDir}/jellyfin-tag-rules.json --apply";
             };
           };
 
@@ -274,7 +283,7 @@ _: {
               Type = "oneshot";
               ExecStart = "${
                 pkgs.python3.withPackages (ps: [ ps.pyyaml ])
-              }/bin/python3 ${mediaStackSrc}/tunarr-sync.py --config ${mediaStackSrc}/tunarr-channels.yaml --apply";
+              }/bin/python3 ${scriptsDir}/tunarr-sync.py --config ${templatesDir}/tunarr-channels.yaml --apply";
             };
           };
 
@@ -299,10 +308,11 @@ _: {
               Restart = "always";
               RestartSec = "10s";
               StateDirectory = "homelab-discord-bot";
-              EnvironmentFile = "/home/drif/code/torrenting/media-stack/discord-bot.env";
+              Environment = "MEDIA_CONFIG_DIR=${stackDir}/config";
+              EnvironmentFile = "${stackDir}/discord-bot.env";
               ExecStart = "${
                 pkgs.python3.withPackages (ps: [ ps.discordpy ])
-              }/bin/python3 ${mediaStackSrc}/homelab-discord-bot.py";
+              }/bin/python3 ${scriptsDir}/homelab-discord-bot.py";
             };
           };
         };
