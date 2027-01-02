@@ -279,7 +279,7 @@ _: {
             serviceConfig = {
               Type = "oneshot";
               Environment = "MEDIA_CONFIG_DIR=${stackDir}/config";
-              ExecStart = "${pkgs.python3}/bin/python3 ${scriptsDir}/arr-import.py --sync-jellyfin-tags --replace-broken --sync-tags kids,toddler,anime,family-night,mature,adult-animation,crime-tv,scifi-tv,sitcom,action-movies,scifi-movies,horror,throwback-movies,classic-disney,harry-potter-movies,harry-potter --tag-rules-file ${templatesDir}/jellyfin-tag-rules.json --apply";
+              ExecStart = "${pkgs.python3}/bin/python3 ${scriptsDir}/arr-import.py --sync-jellyfin-tags --replace-broken --sync-tags kids,toddler,anime,family-night,mature,adult-animation,crime-tv,scifi-tv,sitcom,action-movies,scifi-movies,horror,throwback-movies,classic-disney,disney-pixar,harry-potter-movies,harry-potter --tag-rules-file ${templatesDir}/jellyfin-tag-rules.json --apply";
             };
           };
 
