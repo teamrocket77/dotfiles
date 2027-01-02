@@ -296,7 +296,29 @@ _: {
           };
 
           tunarr-sync = {
-            description = "Declaratively sync Tunarr channels from YAML + Jellyfin tags";
+            description = "Declaratively sync Tunarr library index, channels, and XMLTV/Jellyfin guide";
+            after = [
+              "docker.service"
+              "media-stack.service"
+            ];
+            wants = [
+              "docker.service"
+            ];
+            serviceConfig = {
+              Type = "oneshot";
+              Nice = 19;
+              IOSchedulingClass = "idle";
+              ExecStartPre = "${
+                pkgs.python3.withPackages (ps: [ ps.pyyaml ])
+              }/bin/python3 ${scriptsDir}/tunarr-sync.py --scan-libraries --apply";
+              ExecStart = "${
+                pkgs.python3.withPackages (ps: [ ps.pyyaml ])
+              }/bin/python3 ${scriptsDir}/tunarr-sync.py --config ${templatesDir}/tunarr-channels.yaml --apply";
+            };
+          };
+
+          tunarr-library-scan = {
+            description = "Trigger non-disruptive Tunarr Jellyfin library indexing";
             after = [
               "docker.service"
               "media-stack.service"
@@ -310,7 +332,7 @@ _: {
               IOSchedulingClass = "idle";
               ExecStart = "${
                 pkgs.python3.withPackages (ps: [ ps.pyyaml ])
-              }/bin/python3 ${scriptsDir}/tunarr-sync.py --config ${templatesDir}/tunarr-channels.yaml --apply";
+              }/bin/python3 ${scriptsDir}/tunarr-sync.py --scan-libraries --apply";
             };
           };
 
@@ -422,10 +444,22 @@ _: {
           };
 
           tunarr-sync = {
-            description = "Nightly 4 AM declarative Tunarr channel sync from Jellyfin tags";
+            description = "Nightly 2 AM declarative Tunarr channel sync from Jellyfin tags";
             wantedBy = [ "timers.target" ];
             timerConfig = {
-              OnCalendar = "*-*-* 04:00:00";
+              OnCalendar = "*-*-* 02:00:00";
+              Persistent = false;
+            };
+          };
+
+          tunarr-library-scan = {
+            description = "Non-disruptive Tunarr library indexing every 12 hours (1 AM & 1 PM)";
+            wantedBy = [ "timers.target" ];
+            timerConfig = {
+              OnCalendar = [
+                "*-*-* 01:00:00"
+                "*-*-* 13:00:00"
+              ];
               Persistent = false;
             };
           };
