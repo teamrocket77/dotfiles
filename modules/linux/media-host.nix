@@ -71,6 +71,18 @@ _: {
             exec python3 ${scriptsDir}/stream-qos.py "$@"
           '';
         })
+        (pkgs.writeShellApplication {
+          name = "audio-track-audit";
+          runtimeInputs = [
+            pkgs.python3
+            pkgs.ffmpeg-headless
+            pkgs.mkvtoolnix-cli
+            pkgs.whisper-cpp
+          ];
+          text = ''
+            exec python3 ${scriptsDir}/audio-track-audit.py "$@"
+          '';
+        })
       ];
 
       services.nfs.server = {
@@ -279,7 +291,7 @@ _: {
             serviceConfig = {
               Type = "oneshot";
               Environment = "MEDIA_CONFIG_DIR=${stackDir}/config";
-              ExecStart = "${pkgs.python3}/bin/python3 ${scriptsDir}/arr-import.py --sync-jellyfin-tags --replace-broken --sync-tags kids,toddler,anime,family-night,mature,adult-animation,crime-tv,scifi-tv,sitcom,action-movies,scifi-movies,horror,throwback-movies,classic-disney,disney-pixar,harry-potter-movies,harry-potter --tag-rules-file ${templatesDir}/jellyfin-tag-rules.json --apply";
+              ExecStart = "${pkgs.python3}/bin/python3 ${scriptsDir}/arr-import.py --sync-jellyfin-tags --sync-bazarr-subtitles --replace-broken --sync-tags kids,toddler,anime,family-night,mature,adult-animation,crime-tv,scifi-tv,sitcom,action-movies,scifi-movies,horror,throwback-movies,classic-disney,disney-pixar,harry-potter-movies,harry-potter,sub-only --tag-rules-file ${templatesDir}/jellyfin-tag-rules.json --apply";
             };
           };
 
@@ -299,6 +311,33 @@ _: {
               ExecStart = "${
                 pkgs.python3.withPackages (ps: [ ps.pyyaml ])
               }/bin/python3 ${scriptsDir}/tunarr-sync.py --config ${templatesDir}/tunarr-channels.yaml --apply";
+            };
+          };
+
+          audio-track-audit = {
+            description = "Audit Jellyfin library for audio language & default-track issues, Whisper-tag untagged tracks, fix English defaults, and notify Discord";
+            after = [
+              "network-online.target"
+              "docker.service"
+              "media-stack.service"
+            ];
+            wants = [
+              "network-online.target"
+              "docker.service"
+            ];
+            path = [
+              pkgs.ffmpeg-headless
+              pkgs.mkvtoolnix-cli
+              pkgs.whisper-cpp
+            ];
+            serviceConfig = {
+              Type = "oneshot";
+              Nice = 19;
+              IOSchedulingClass = "idle";
+              StateDirectory = "audio-track-audit";
+              Environment = "MEDIA_CONFIG_DIR=${stackDir}/config";
+              EnvironmentFile = "-${stackDir}/discord-bot.env";
+              ExecStart = "${pkgs.python3}/bin/python3 ${scriptsDir}/audio-track-audit.py --detect-audio --fix --apply";
             };
           };
 
@@ -387,6 +426,19 @@ _: {
             wantedBy = [ "timers.target" ];
             timerConfig = {
               OnCalendar = "*-*-* 04:00:00";
+              Persistent = false;
+            };
+          };
+
+          audio-track-audit = {
+            description = "Overnight Jellyfin audio-track audit (9 PM - 9 AM) on likely suspects with Discord alerts";
+            wantedBy = [ "timers.target" ];
+            timerConfig = {
+              OnCalendar = [
+                "21..23:00/30"
+                "00..08:00/30"
+                "09:00:00"
+              ];
               Persistent = false;
             };
           };
